@@ -51,7 +51,7 @@ export function normalise(problem) {
       canDrop: soft, progress: d.progress && d.progress.length ? d.progress : null };
   });
   const end = Math.max(S, ...dishes.map((d) => d.serve)) + 1;
-  const P = { S, end, ovens, rings: p.rings ?? 4, cooks: p.cooks ?? 1, dishes, wChange: p.wChange ?? 3, now: p.live ? p.live.now : 0, hist: p.live ? p.live.hist : null };
+  const P = { S, end, ovens, rings: p.rings ?? 4, cooks: p.cooks ?? 1, dishes, wChange: p.wChange ?? 3, now: p.live ? p.live.now : 0, hist: p.live ? p.live.hist : null, onAt: p.live ? p.live.onAt : null };
   if (p.live) clipRunning(P);
   return P;
 }
@@ -358,8 +358,8 @@ export function tempSchedule(P, state, chosen) {
       }
     }
     // nominal temperatures of oven steps overlapping each run
-    const past = P.hist ? P.hist[o] : [], lastPast = past[past.length - 1];
-    const onAt = lastPast && lastPast.to === P.now ? lastPast.temp : null; // what it is set to right now
+    const past = P.hist ? P.hist[o] : [];
+    const onAt = P.onAt ? P.onAt[o] : null; // what it is set to right now (0 = off)
     for (const run of runs) {
       const noms = [];
       chosen.forEach(({ dish, opt }) => dish.steps.forEach((s, i) => {
@@ -368,12 +368,14 @@ export function tempSchedule(P, state, chosen) {
       noms.sort((a, b) => a - b);
       const med = noms.length ? noms[Math.floor((noms.length - 1) / 2)] : run.lo;
       run.temp = Math.min(run.hi, Math.max(run.lo, med));
-      if (run === runs[0] && onAt !== null && run.from - P.now <= slots(30) && onAt >= run.lo && onAt <= run.hi) run.temp = onAt;
+      if (run === runs[0] && onAt && run.from - P.now <= slots(30) && onAt >= run.lo && onAt <= run.hi) run.temp = onAt;
     }
     // merge runs separated by short unconstrained gaps if same temperature
     const merged = past.map((r) => ({ ...r }));
     for (const run of runs) {
       const last = merged[merged.length - 1];
+      // `on`: the oven is already at this setting; `fresh`: it is off now, so this run starts with turning it on
+      if (onAt !== null && run === runs[0]) { if (onAt === 0) { merged.push({ ...run, fresh: true }); continue; } if (onAt === run.temp && run.from <= P.now) run.on = true; }
       if (last && last.temp === run.temp && run.from - last.to <= slots(30)) { last.to = run.to; } else merged.push({ ...run });
     }
     res.push(merged);

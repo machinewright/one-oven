@@ -341,9 +341,9 @@ function events(r) {
   r.sched.forEach((runs, o) => runs.forEach((run, k) => {
     const prev = runs[k - 1], next = runs[k + 1];
     const SHORT = 3; // gaps of 15 minutes or less: keep the oven on
-    const wasOff = !prev || run.from - prev.to > SHORT;
+    const wasOff = !prev || run.fresh || run.from - prev.to > SHORT;
     const verb = wasOff ? `Turn ${ovenName(o)} on to` : run.temp > prev.temp ? `Turn ${ovenName(o)} up to` : run.temp < prev.temp ? `Turn ${ovenName(o)} down to` : '';
-    if (verb) add(run.from, 1, `${verb} <strong>${showT(run.temp)}</strong>`, 'temp', { key: `t:${o}:${run.from}:${run.temp}`, oven: o, temp: run.temp });
+    if (verb && !run.on) add(run.from, 1, `${verb} <strong>${showT(run.temp)}</strong>`, 'temp', { key: `t:${o}:${run.from}:${run.temp}`, oven: o, temp: run.temp });
     if (!next || next.from - run.to > SHORT) add(run.to, 0.5, `Turn ${ovenName(o)} off`, 'temp', { key: `t:${o}:${run.to}:0`, oven: o, temp: 0 });
   }));
   r.dishes.forEach((d, i) => {

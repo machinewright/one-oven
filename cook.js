@@ -1,11 +1,11 @@
 // Cooking along: the page on the day. Shows what's due, records what really happened, and replans the rest on request.
 // The planning itself is in src/live.js (run in worker.js); this file only shows it.
 import { SLOT } from './src/plan.js';
-import { progress } from './src/live.js';
+import { progress, setting } from './src/live.js';
 
 const STORE = 'oven-cook-v1';
 const MS = SLOT * 60000;
-const GRACE = 1; // slots: up to 5 minutes off counts as on time
+const GRACE = 5; // minutes off that still count as on time
 
 export function makeCook(app) {
   const { $, esc, dur, toMin, clone } = app;
@@ -16,6 +16,8 @@ export function makeCook(app) {
   const realNow = () => Date.now() + (ses ? ses.offset : 0);
   const nowSlot = () => Math.floor((realNow() - ses.base) / MS);
   const hhmm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const lateMin = (e) => (realNow() - ses.base - e.t * MS) / 60000;
+  const snap = () => clone({ ticks: ses.ticks, longer: ses.longer, temps: ses.temps, stale: !!ses.stale });
   const inMin = (slot) => Math.round((ses.base + slot * MS - realNow()) / 60000);
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(ses)); } catch { /* private mode: it still works until the page is closed */ } };
 
@@ -80,7 +82,7 @@ export function makeCook(app) {
   const info = (e) => e.key.startsWith('n:');
   function isDone(e) {
     if (ses.ticks[e.key] !== undefined) return true;
-    if (e.temp !== undefined) return e.t < ses.planAt; // temperatures before the last replan are history
+    if (e.temp !== undefined) return e.t < ses.planAt || (e.t === ses.planAt && ses.planAt > 0 && setting(ses, Math.max(0, nowSlot()))[e.oven] === e.temp); // what came before the last replan is history
     if (e.dish === undefined) return false;
     const pr = progress(ses, e.dish, nowSlot());
     if (e.end) return !!(pr[e.step] && pr[e.step].ended);
@@ -102,6 +104,8 @@ export function makeCook(app) {
         if (x === e || x.dish !== e.dish || x.dish === undefined || isDone(x)) continue;
         if (x.step < e.step || (x.step === e.step && e.end && !x.end)) ses.ticks[x.key] = Math.min(x.t, slot);
       }
+      const o = ses.plan.chosen[ses.plan.dishes.findIndex((d) => d.index === e.dish)];
+      for (let k = 0; k <= e.step; k++) if (k < e.step || e.end) ses.ticks[`s:${e.dish}:${k}`] ??= Math.min(o.steps[k].from, slot); // an oven step that just carries on has no line to tick
       ses.ticks[e.key] = slot;
       if (e.end) { // resting or waiting starts by itself when the dish comes out
         const n = evs.find((x) => x.dish === e.dish && x.step === e.step + 1 && !x.end);
@@ -119,11 +123,15 @@ export function makeCook(app) {
       const before = evs.find((x) => x.dish === e.dish && x !== e && !isDone(x) && x.t > now && (x.step < e.step || (x.step === e.step && e.end && !x.end)));
       if (before) { msg = `Tick the step before it first: ${strip(before.text)}.`; draw(); return; }
     }
-    const off = now - e.t;
+    const off = lateMin(e);
     if (off > GRACE && !when) { asking = key; draw(); box.querySelector('[data-a="asplanned"]')?.focus(); return; }
-    undo = clone({ ticks: ses.ticks, longer: ses.longer, temps: ses.temps });
+    undo = snap();
     asking = null;
-    const slot = when === 'planned' || Math.abs(off) <= GRACE ? e.t : now;
+    let slot = when === 'planned' || Math.abs(off) <= GRACE ? e.t : now;
+    if (e.dish !== undefined) for (let k = 0; k <= e.step; k++) { // never before the step before it really began
+      const from = ses.ticks[`s:${e.dish}:${k}`]; if (from !== undefined && (k < e.step || e.end)) slot = Math.max(slot, from);
+      const to = ses.ticks[`e:${e.dish}:${k}`]; if (to !== undefined && k < e.step) slot = Math.max(slot, to);
+    }
     record(e, slot, evs);
     const when2 = slot === e.t ? '' : ` at ${app.clock(slot)}`;
     msg = `Ticked: ${strip(e.text)}${when2}.`;
@@ -132,7 +140,7 @@ export function makeCook(app) {
   }
   function untick(key) {
     const e = events().find((x) => x.key === key);
-    undo = clone({ ticks: ses.ticks, longer: ses.longer, temps: ses.temps });
+    undo = snap();
     if (e && e.temp !== undefined) { const i = ses.temps.findIndex((x) => x.oven === e.oven && x.temp === e.temp && x.slot === ses.ticks[key]); if (i >= 0) ses.temps.splice(i, 1); }
     delete ses.ticks[key];
     if (e && e.dish !== undefined) for (const k of Object.keys(ses.ticks)) { // what came after it in that dish can't have happened either
@@ -146,6 +154,7 @@ export function makeCook(app) {
   function ask(why, only) {
     const now = Math.max(0, nowSlot());
     waiting = { id: ++jobId + 1e6, why, now };
+    if (why !== 'move') { ses.stale = true; save(); }
     offer = null;
     const { plan, ...rest } = ses;
     app.post({ id: waiting.id, live: { ...rest, plan }, now, only });
@@ -175,6 +184,8 @@ export function makeCook(app) {
   }
   function adopt(c) {
     ses.plan = { ...c.plan }; ses.shift = c.shift; ses.planAt = c.now;
+    for (const k of Object.keys(ses.ticks)) if (k[0] === 't' || k[0] === 'n') delete ses.ticks[k]; // the new plan's oven settings are new events
+    ses.stale = false;
     offer = null; asking = null; undo = null;
   }
 
@@ -203,7 +214,7 @@ export function makeCook(app) {
   };
   function draw() {
     if (!ses) return;
-    const evs = events(), now = nowSlot(), due = evs.filter((e) => isDue(e) && !isEcho(e, evs)), late = due.filter((e) => now - e.t > GRACE);
+    const evs = events(), now = nowSlot(), due = evs.filter((e) => isDue(e) && !isEcho(e, evs)), late = due.filter((e) => lateMin(e) > GRACE);
     const todo = evs.filter((e) => !info(e) && !isDone(e) && e.t > now && !isEcho(e, evs));
     const nextT = todo.length ? todo[0].t : null, next = todo.filter((e) => e.t === nextT);
     const toServe = inMin(ses.plan.P.S);
@@ -214,11 +225,13 @@ export function makeCook(app) {
     h += `<p class="livemsg" role="status">${esc(msg)}${undo && msg && !waiting ? ' <button type="button" class="link" data-a="undo">Undo</button>' : ''}</p>`;
     if (waiting) h += `<div class="cookbox"><p><strong>Working out the rest of dinner…</strong></p></div>`;
     if (offer) h += offerHTML();
-    if (due.length) {
+    if (ses.stale && !offer && !waiting) h += '<div class="cookbox"><p><strong>What you told me isn’t in the plan yet.</strong> The times below are the old ones.</p><div class="buttons"><button type="button" class="primary" data-a="behind">Replan the rest from now</button></div></div>';
+    const busy = offer || waiting; // until you've chosen, the old plan's steps would only confuse
+    if (due.length && !busy) {
       h += `<h3>Do now</h3><ul class="duelist">${due.map((e) => evHTML(e, 'due')).join('')}</ul>`;
-      if (late.length && !offer && !waiting) h += `<div class="buttons">${due.length > 1 ? `<button type="button" data-a="allplanned">${late.length === due.length ? 'All of these were done on time' : 'The late ones were done on time'}</button>` : ''}<button type="button" data-a="behind">Not done yet: replan the rest from now</button></div>`;
+      if (late.length) h += `<div class="buttons">${due.length > 1 ? `<button type="button" data-a="allplanned">${late.length === due.length ? 'All of these were done on time' : 'The late ones were done on time'}</button>` : ''}<button type="button" data-a="behind">Not done yet: replan the rest from now</button></div>`;
     }
-    if (next.length) h += `<h3>${due.length ? 'Then' : 'Next'}, at ${app.clock(nextT)} <span class="note">in ${dur(Math.max(1, inMin(nextT)))}</span></h3><ul class="duelist next">${next.map((e) => evHTML(e)).join('')}</ul>`;
+    if (next.length && !busy) h += `<h3>${due.length ? 'Then' : 'Next'}, at ${app.clock(nextT)} <span class="note">in ${dur(Math.max(1, inMin(nextT)))}</span></h3><ul class="duelist next">${next.map((e) => evHTML(e)).join('')}</ul>`;
     if (!due.length && !next.length) h += '<p><strong>Everything is done.</strong> Enjoy your dinner.</p>';
     if (run.length) h += `<h3>Under way</h3><ul class="running">${run.map(({ d, k, p, s }) => {
       const left = p.due - now;
@@ -257,7 +270,7 @@ export function makeCook(app) {
   function offerHTML() {
     const { list, why } = offer;
     if (!list.length) return `<div class="cookbox"><h3 id="h-offer" tabindex="-1">${why === 'move' ? 'That can’t be done in time' : 'No plan found'}</h3><p>${why === 'move' ? 'Something already under way takes longer than that. Choose a later time.' : 'I tried every serving time up to three hours later. Carry on by judgement: what’s in the oven comes first.'}</p><div class="buttons"><button type="button" data-a="dismiss">Back</button></div></div>`;
-    const evs = events(), undone = evs.filter((e) => isDue(e) && !isEcho(e, evs) && offer.now - e.t > GRACE).map((e) => e.text.replace(/ <span class="note">.*$/, ''));
+    const evs = events(), undone = evs.filter((e) => isDue(e) && !isEcho(e, evs) && lateMin(e) > GRACE).map((e) => e.text.replace(/ <span class="note">.*$/, ''));
     const keepMissing = why !== 'move' && !list.some((c) => c.shift === ses.shift);
     const opts = list.map((c, n) => {
       const same = c.shift === ses.shift;
@@ -289,11 +302,11 @@ export function makeCook(app) {
     else if (a === 'asplanned') tick(b.dataset.k, 'planned');
     else if (a === 'justnow') tick(b.dataset.k, 'now');
     else if (a === 'cancelask') { asking = null; draw(); }
-    else if (a === 'allplanned') { undo = clone({ ticks: ses.ticks, longer: ses.longer, temps: ses.temps }); const evs = events(); for (const x of evs.filter((y) => isDue(y) && nowSlot() - y.t > GRACE)) if (!isDone(x)) record(x, x.t, evs); msg = 'Ticked as planned.'; save(); draw(); }
+    else if (a === 'allplanned') { undo = snap(); const evs = events(); for (const x of evs.filter((y) => isDue(y) && lateMin(y) > GRACE)) if (!isDone(x)) record(x, x.t, evs); msg = 'Ticked as planned.'; save(); draw(); }
     else if (a === 'behind') { msg = ''; undo = null; ask('behind'); }
     else if (a === 'longer') {
       const i = +b.dataset.i, k = +b.dataset.s, n = +b.dataset.n / SLOT, p = progress(ses, i, nowSlot())[k];
-      undo = clone({ ticks: ses.ticks, longer: ses.longer, temps: ses.temps });
+      undo = snap();
       ses.longer[`${i}:${k}`] = Math.max(nowSlot(), p.due) + n - (p.minDue - (ses.longer[`${i}:${k}`] ?? 0));
       msg = `${ses.menu.dishes[i].name}: ${b.dataset.n} more minutes.`; save(); ask('longer');
     }

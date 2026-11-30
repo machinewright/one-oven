@@ -267,3 +267,23 @@ test('odd histories (oven off, wrong temperature): the search still finds the br
   console.log({ n });
   assert.ok(n > 40);
 });
+
+test('an oven turned off by mistake: the new plan starts by turning it on again', () => {
+  const { ses } = start(structuredClone(EXAMPLE), { nodeLimit: 60000 });
+  follow(ses, 0, 30);
+  ses.temps.push({ oven: 0, slot: 30, temp: 0 });
+  for (const now of [30, 31, 33]) {
+    const { best } = replan(ses, now, (s) => at(ses, now, s, 20000));
+    const run = best.r.best.sched[0].find((x) => x.to > now);
+    assert.ok(run.fresh && run.from >= now, JSON.stringify(best.r.best.sched));
+  }
+});
+
+test('an oven that is already on needs no turning on, even in the slot it was turned on', () => {
+  const { ses } = start(M([{ name: 'A', hold: 60, steps: [oven(60, 200)] }]));
+  ses.temps = [{ oven: 0, slot: 10, temp: 200 }];
+  for (const now of [10, 11]) {
+    const r = at(ses, now, -21).ok ? at(ses, now, -20) : at(ses, now, 0);
+    assert.ok(!r.best.sched[0].some((x) => x.fresh));
+  }
+});

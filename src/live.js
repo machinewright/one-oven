@@ -64,11 +64,16 @@ export function history(ses, now) {
   });
 }
 
+// What each oven is set to right now (0 = off), including a change made this very slot.
+export function setting(ses, now) {
+  return ses.menu.ovens.map((_, o) => ses.temps.filter((x) => x.oven === o && x.slot <= now).pop()?.temp ?? 0);
+}
+
 // The planning problem for what's left at slot `now`, with dinner `shift` slots after the original time.
 export function liveProblem(ses, now, shift) {
   const p = toProblem(ses.menu);
   p.startBefore = ses.before + shift * SLOT;
-  p.live = { now, hist: history(ses, now) };
+  p.live = { now, hist: history(ses, now), onAt: setting(ses, now) };
   const lateAhead = [];
   p.dishes.forEach((d, i) => {
     const made = !!ses.menu.dishes[i].readyBy;

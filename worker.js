@@ -14,7 +14,7 @@ function pack(r) {
     dishes: r.active.map((d) => ({ index: d.index, name: d.name, serve: d.serve, hold: d.hold, steps: d.steps, started: d.progress ? d.progress.length : 0 })),
     chosen: r.best ? r.best.chosen.map((o) => ({ dropped: !!o.dropped, d: o.d, h: o.h, steps: o.steps, ranges: o.ranges, widen: o.widen ?? [] })) : null,
     why: r.best ? r.best.why : null,
-    sched: r.best ? r.best.sched.map((runs) => runs.map(({ from, to, temp }) => ({ from, to, temp }))) : null,
+    sched: r.best ? r.best.sched.map((runs) => runs.map(({ from, to, temp, fresh, on }) => ({ from, to, temp, ...(fresh ? { fresh } : {}), ...(on ? { on } : {}) }))) : null,
   };
 }
 self.onmessage = (e) => {
