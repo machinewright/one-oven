@@ -10,7 +10,7 @@ test('menus made on the page come back unchanged', () => {
   assert.deepEqual(clean(copy(EXAMPLE)), EXAMPLE);
   const m = { serve: '00:00', from: '23:55', unit: 'F', ovens: [{ name: 'Main oven', shelves: 3 }, { name: 'Second oven', shelves: 1 }], rings: 0, cooks: 6,
     dishes: [{ name: 'A "quoted" <dish>', hold: 0, serveAt: 120, oven: 0, exact: true, top: false, off: true, steps: [
-      { kind: 'oven', min: 7, max: 900, temp: (425 - 32) * 5 / 9, shelves: 3, label: '<b>', wait: 90 }, { kind: 'hob', min: 5, hands: false }, { kind: 'oven', min: 5, temp: [180, 200], shelves: 1 }] },
+      { kind: 'oven', min: 7, max: 900, temp: (425 - 32) * 5 / 9, shelves: 3, label: '<b>', wait: 90 }, { kind: 'hob', min: 5, hands: false, rings: 2 }, { kind: 'oven', min: 5, temp: [180, 200], shelves: 1 }] },
     { name: 'B', oven: 1, serveAt: 0, readyBy: '13:05', steps: [{ kind: 'prep', min: 5, hands: true }, { kind: 'rest', min: 30, max: 90, temp: 180 }, { kind: 'other', min: 900 }] }] };
   assert.deepEqual(clean(copy(m)), m);
   assert.deepEqual(clean({ ...copy(EXAMPLE), dishes: [] }).dishes, []);
@@ -40,14 +40,14 @@ test('whatever a link holds, what comes out has the right types and ranges, and 
       for (const s of d.steps) {
         assert.ok(['oven', 'hob', 'prep', 'rest', 'other'].includes(s.kind) && isNum(s.min, 1, 900) && opt(s.max, (v) => isNum(v, 1, 900)));
         if (s.kind === 'oven') assert.ok([s.temp].flat().every((t) => isNum(t, 1, 600)) && [1, 2].includes([s.temp].flat().length));
-        assert.ok(opt(s.shelves, (v) => isNum(v, 1, 6)) && opt(s.label, (v) => typeof v === 'string' && v.length <= 80) && opt(s.wait, (v) => isNum(v, 0, 900)) && opt(s.hands, (v) => typeof v === 'boolean'));
+        assert.ok(opt(s.shelves, (v) => isNum(v, 1, 6)) && opt(s.rings, (v) => isNum(v, 1, 8)) && opt(s.label, (v) => typeof v === 'string' && v.length <= 80) && opt(s.wait, (v) => isNum(v, 0, 900)) && opt(s.hands, (v) => typeof v === 'boolean'));
       }
     }
   };
   // every field, at every depth, replaced by every piece of junk, and removed
   const full = { ...copy(EXAMPLE), ovens: [{ shelves: 3 }, { name: 'x', shelves: 1 }] };
   Object.assign(full.dishes[0], { serveAt: 15, readyBy: '13:00', exact: true, top: true, off: false, oven: 1 });
-  Object.assign(full.dishes[0].steps[1], { max: 40, wait: 5, hands: true });
+  Object.assign(full.dishes[0].steps[1], { max: 40, wait: 5, rings: 2, hands: true });
   let n = 0;
   const walk = (o, at) => {
     for (const k of Object.keys(o)) {
@@ -57,4 +57,16 @@ test('whatever a link holds, what comes out has the right types and ranges, and 
   };
   walk(full, []);
   assert.ok(n > 1000, `${n} cases`);
+});
+
+test('too much of anything is cut off, and nothing is smuggled past a pattern', () => {
+  const d = (x) => ({ name: 'a', steps: [{ kind: 'prep', min: 5 }], ...x }), m = (x) => clean({ ...copy(EXAMPLE), ...x });
+  assert.equal(m({ dishes: Array(99).fill(d()) }).dishes.length, 60);
+  assert.equal(m({ dishes: [d({ steps: Array(99).fill({ kind: 'prep', min: 5 }) })] }).dishes[0].steps.length, 20);
+  assert.equal(m({ ovens: Array(5).fill({ shelves: 2 }) }).ovens.length, 2);
+  assert.equal(m({ dishes: [d({ name: 'x'.repeat(500) })] }).dishes[0].name.length, 60);
+  for (const t of ['13:00"><img>', '"><img>13:00', '24:00', '13:60', '1:00', '13:00\n']) { assert.equal(m({ serve: t }).serve, '15:00'); assert.equal(m({ dishes: [d({ readyBy: t })] }).dishes[0].readyBy, undefined); }
+  assert.equal(m({ source: { url: 'javascript:alert(1)' } }).source, undefined);
+  assert.deepEqual(m({ source: { url: EXAMPLE.source.url, name: '<img>', more: 1 } }).source, EXAMPLE.source);
+  for (const x of [NaN, Infinity, -Infinity, '7']) assert.equal(m({ rings: x }).rings, 4);
 });

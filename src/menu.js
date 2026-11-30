@@ -19,6 +19,7 @@ function cleanStep(s) {
     out.temp = Array.isArray(s.temp) && s.temp.length === 2 ? [t(s.temp[0]), t(s.temp[1])].sort((a, b) => a - b) : t(s.temp);
   }
   if (s.shelves !== undefined) out.shelves = int(s.shelves, 1, 6, 1);
+  if (s.rings !== undefined) out.rings = int(s.rings, 1, 8, 1);
   if (s.label !== undefined) out.label = text(s.label, 80, '');
   if (s.wait !== undefined) out.wait = int(s.wait, 0, 900, 0);
   return out;
