@@ -89,20 +89,23 @@ export function liveProblem(ses, now, shift) {
   return p;
 }
 
-// Try serving times from the agreed one on, and find the best balance between a later dinner and gentler compromises.
-// `solveAt(shift)` solves one of them. Returns { keep, best }: the plan that keeps the time (null if there is none) and
-// the one with the smallest total price (null if nothing works within three hours; same as keep if keeping it is best).
+// Try serving times from the agreed one on. `solveAt(shift)` solves one of them. Returns three plans (null if there is
+// none within `maxShift` slots; some may be the same one):
+//   keep  dinner stays at the agreed time
+//   best  the smallest total price, a later dinner counting LATE_PRICE per 5 minutes
+//   all   the same, among the plans that leave the fewest dishes out
 export function replan(ses, now, solveAt, { maxShift = 36 } = {}) {
   const first = Math.max(ses.shift, now - Math.floor(ses.before / SLOT));
-  let keep = null, best = null;
+  let keep = null, best = null, all = null;
   for (let shift = first; shift <= first + maxShift; shift++) {
-    if (best && LATE_PRICE * (shift - first) >= best.total) break; // prices are never negative
+    const floor = LATE_PRICE * (shift - first); // prices are never negative
+    if (best && all.dropped === 0 && floor >= best.total && floor >= all.total) break;
     const r = solveAt(shift);
     if (!r.ok) continue;
-    const c = { shift, r, total: r.best.cost + LATE_PRICE * (shift - first) };
+    const c = { shift, r, total: r.best.cost + floor, dropped: r.best.chosen.filter((o) => o.dropped).length };
     if (shift === ses.shift) keep = c;
     if (!best || c.total < best.total - 1e-9) best = c;
+    if (!all || c.dropped < all.dropped || (c.dropped === all.dropped && c.total < all.total - 1e-9)) all = c;
   }
-  return { keep, best };
+  return { keep, best, all };
 }
-

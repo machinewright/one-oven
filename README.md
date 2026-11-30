@@ -18,6 +18,10 @@ When it can't all fit, it says exactly which compromise it made and why.
   are priced options inside the same search: waiting longer than allowed, cooking 10 or 20 °C off the recipe, or leaving a
   dish out. The result is the plan with the smallest total price (proven optimal for small menus; best found in 1.5 s
   otherwise).
+- Cooking along (`src/live.js`, `cook.js`): a session records what really happened (ticks, oven settings, "needs longer").
+  Replanning runs the same search from now, with started steps fixed, the oven's real history behind it, and every serving
+  time up to three hours later tried. `test/live.test.js` simulates late, forgetful cooks and checks every replanned dinner
+  with a checker written from the rules.
 - Tests (`node --test test/`) check the search against brute force on hundreds of random small menus and against an
   independent oracle written from the rules (it enumerates raw start times and shares no code), check every plan
   with an independent verifier, and check that the example (olive magazine's published Christmas timeline) is reproduced

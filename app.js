@@ -1,5 +1,6 @@
 // UI for the dinner planner. State is a "menu" (see src/example.js); the planner runs in worker.js.
 import { EXAMPLE, toProblem } from './src/example.js';
+import { makeCook } from './cook.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +42,7 @@ const fromInputT = (v) => (F() ? (v - 32) * 5 / 9 : v);
 const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 let lastP = null;
 function clock(slot) {
-  const m = ((toMin(menu.serve) + (slot - lastP.S) * 5) % 1440 + 1440) % 1440;
+  const m = ((toMin(menu.serve) + (slot - lastP.S + (lastP.shift ?? 0)) * 5) % 1440 + 1440) % 1440;
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ' ' + (min % 60) + ' min' : ''}` : `${min} min`);
@@ -264,6 +265,7 @@ function run() {
   worker.postMessage({ id, problem: toProblem(snapshot), nodeLimit: 60000, timeMs: 8000 });
 }
 worker.onmessage = (e) => {
+  if (live.message(e.data)) return;
   if (e.data.id !== jobId) return;
   const r = e.data.result;
   $('#status').textContent = '';
@@ -303,11 +305,20 @@ function compromises(r, snap) {
         }
       }
     });
+    if (r.lateAhead) { // a dinner under way
+      for (let k = Math.max(1, d.started); k < o.steps.length; k++) {
+        const gap = o.steps[k].from - o.steps[k - 1].to;
+        if (gap > d.steps[k - 1].wait) parts.push(`waits ${dur(gap * 5)} between ${stepName(d.steps[k - 1])} and ${stepName(d.steps[k])} (your recipe says ${d.steps[k - 1].wait ? `at most ${dur(d.steps[k - 1].wait * 5)}` : 'straight on'})`);
+      }
+      if (r.lateAhead.includes(d.index)) parts.push(`is done at ${clock(o.d)}, later than you wanted it ready (${esc(m.readyBy)})`);
+    }
     if (offs.length) parts.push(`cooks at ${offs.join(', then ')}${m && m.exact ? '' : '; most roasting copes with that, but tick “exact temperature” if this dish can’t'}`);
     if (parts.length) out.push(`${N} ${parts.join('; it also ')}.${m && m.top ? ' (It’s marked “matters most”, so the planner already gave it more weight than the others.)' : ''}`);
   });
   return out;
 }
+
+function stepName(s) { return s.label ? `“${esc(s.label)}”` : { oven: 'the oven', hob: 'the hob', prep: 'the hands-on step', rest: 'resting', other: 'waiting' }[s.kind]; }
 
 function whyText(w) {
   if (!w) return '';
@@ -326,14 +337,14 @@ function whyText(w) {
 
 function events(r) {
   const ev = [];
-  const add = (t, order, text, cls = '') => ev.push({ t, order, text, cls });
+  const add = (t, order, text, cls = '', x = {}) => ev.push({ t, order, text, cls, key: `n:${cls || 'keep'}:${t}:${text}`, ...x });
   r.sched.forEach((runs, o) => runs.forEach((run, k) => {
     const prev = runs[k - 1], next = runs[k + 1];
     const SHORT = 3; // gaps of 15 minutes or less: keep the oven on
     const wasOff = !prev || run.from - prev.to > SHORT;
     const verb = wasOff ? `Turn ${ovenName(o)} on to` : run.temp > prev.temp ? `Turn ${ovenName(o)} up to` : run.temp < prev.temp ? `Turn ${ovenName(o)} down to` : '';
-    if (verb) add(run.from, 1, `${verb} <strong>${showT(run.temp)}</strong>`, 'temp');
-    if (!next || next.from - run.to > SHORT) add(run.to, 0.5, `Turn ${ovenName(o)} off`, 'temp');
+    if (verb) add(run.from, 1, `${verb} <strong>${showT(run.temp)}</strong>`, 'temp', { key: `t:${o}:${run.from}:${run.temp}`, oven: o, temp: run.temp });
+    if (!next || next.from - run.to > SHORT) add(run.to, 0.5, `Turn ${ovenName(o)} off`, 'temp', { key: `t:${o}:${run.to}:0`, oven: o, temp: 0 });
   }));
   r.dishes.forEach((d, i) => {
     const o = r.chosen[i]; if (o.dropped) return;
@@ -342,20 +353,21 @@ function events(r) {
       const st = o.steps[k], prevS = d.steps[k - 1], nextS = d.steps[k + 1];
       const L = s.label ? `: ${esc(s.label)}` : '';
       const len = (st.to - st.from) * 5;
+      const S = { key: `s:${d.index}:${k}`, dish: d.index, step: k }, E = { key: `e:${d.index}:${k}`, dish: d.index, step: k, end: true };
       if (s.kind === 'oven') {
         const cont = prevS && prevS.kind === 'oven' && o.steps[k - 1].oven === st.oven && o.steps[k - 1].to === st.from;
-        if (!cont) add(st.from, 2, `<strong>${N}</strong> into ${ovenName(st.oven)}${L} <span class="note">(${s.shelves > 1 ? `${s.shelves} shelves, ` : ''}${dur(len)})</span>`);
-        else if (s.label) add(st.from, 2, `<strong>${N}</strong>${L} <span class="note">(${dur(len)} more)</span>`);
+        if (!cont) add(st.from, 2, `<strong>${N}</strong> into ${ovenName(st.oven)}${L} <span class="note">(${s.shelves > 1 ? `${s.shelves} shelves, ` : ''}${dur(len)})</span>`, '', S);
+        else if (s.label) add(st.from, 2, `<strong>${N}</strong>${L} <span class="note">(${dur(len)} more)</span>`, '', S);
         const contNext = nextS && nextS.kind === 'oven' && o.steps[k + 1].oven === st.oven && o.steps[k + 1].from === st.to;
-        if (!contNext) add(st.to, 0, `<strong>${N}</strong> out of ${ovenName(st.oven)}`);
+        if (!contNext) add(st.to, 0, `<strong>${N}</strong> out of ${ovenName(st.oven)}`, '', E);
       } else if (s.kind === 'hob') {
-        add(st.from, 2, `<strong>${N}</strong> on the hob${L} <span class="note">(${dur(len)}${s.hands ? ', stay with it' : ''})</span>`);
+        add(st.from, 2, `<strong>${N}</strong> on the hob${L} <span class="note">(${dur(len)}${s.hands ? ', stay with it' : ''})</span>`, '', S);
       } else if (s.kind === 'prep') {
-        add(st.from, 3, `<strong>${N}</strong>${L || ': prepare'} <span class="note">(${dur(len)}, hands-on)</span>`);
+        add(st.from, 3, `<strong>${N}</strong>${L || ': prepare'} <span class="note">(${dur(len)}, hands-on)</span>`, '', S);
       } else if (s.kind === 'rest') {
-        add(st.from, 3, `<strong>${N}</strong>${L || ': rest'} <span class="note">(${dur(len)})</span>`);
+        add(st.from, 3, `<strong>${N}</strong>${L || ': rest'} <span class="note">(${dur(len)})</span>`, '', S);
       } else {
-        add(st.from, 3, `<strong>${N}</strong>${L || ': wait'} <span class="note">(${dur(len)})</span>`);
+        add(st.from, 3, `<strong>${N}</strong>${L || ': wait'} <span class="note">(${dur(len)})</span>`, '', S);
       }
     });
     if (o.d < d.serve) add(o.d, 4, d.serve < lastP.S ? `<strong>${N}</strong>: done; it keeps until it's served` : `<strong>${N}</strong>: done, keep warm <span class="note">(${dur((d.serve - o.d) * 5)} until it's served)</span>`);
@@ -371,10 +383,12 @@ function events(r) {
   return ev;
 }
 
-let lastSaid = '';
+let lastR = null, lastSaid = '';
 function say(t) { if (t !== lastSaid) { lastSaid = t; $('#announce').textContent = t; } }
 function render(r, snap) {
   lastP = r.P;
+  lastR = null;
+  $('#cook').disabled = true;
   if (!r.dishes.length) { say(''); $('#verdict').innerHTML = '<p>Add a dish to get a plan.</p>'; $('#chart').innerHTML = ''; $('#steplist').innerHTML = ''; return; }
   if (!r.chosen) { say('No plan found.'); $('#verdict').innerHTML = '<p class="bad">No plan found. Check that the kitchen opens early enough for the longest dish.</p>'; $('#chart').innerHTML = ''; $('#steplist').innerHTML = ''; return; }
   const comp = compromises(r, snap);
@@ -400,6 +414,8 @@ function render(r, snap) {
   const dropped = r.dishes.filter((d, i) => r.chosen[i].dropped).map((d) => esc(d.name));
   if (dropped.length) html = `<li class="ev dropped"><time>–</time><ul><li><label><input type="checkbox"> <span><strong>Not in this plan:</strong> ${dropped.join(', ')}. Make ahead, or use another appliance.</span></label></li></ul></li>` + html;
   $('#steplist').innerHTML = html;
+  lastR = r;
+  $('#cook').disabled = false;
 }
 
 const KIND_CLASS = { oven: 'k-oven', hob: 'k-hob', prep: 'k-prep', rest: 'k-rest', other: 'k-other' };
@@ -412,7 +428,7 @@ function renderChart(r) {
   const x = (t) => `${((t - t0) / span) * 100}%`;
   const w = (a, b) => `${((b - a) / span) * 100}%`;
   let ticks = '';
-  const serveMin = toMin(menu.serve);
+  const serveMin = toMin(menu.serve) + (lastP.shift ?? 0) * 5;
   const m0 = serveMin + (t0 - lastP.S) * 5, m1 = serveMin + (t1 - lastP.S) * 5;
   for (let m = Math.ceil(m0 / 30) * 30; m <= m1; m += 30) {
     const t = lastP.S + (m - serveMin) / 5, mm = ((m % 1440) + 1440) % 1440;
@@ -436,6 +452,7 @@ function renderChart(r) {
     rows += `<div class="crow${o.dropped ? ' dropped' : ''}"><div class="cname">${esc(d.name)}</div><div class="ctrack">${bars}${o.dropped ? '<span class="droptext">doesn\'t fit</span>' : ''}</div></div>`;
   });
   const serveLines = [...new Set(r.dishes.map((d) => d.serve))].map((t) => `<span class="serveline" style="left:${x(t)}"></span>`).join('');
+  if (r.nowAt !== undefined && r.nowAt >= t0 && r.nowAt <= t1) rows += `<div class="crow overlay"><div class="cname"></div><div class="ctrack"><span class="nowline" style="left:${x(r.nowAt)}"></span></div></div>`;
   $('#chart').innerHTML = `<div class="chartin"><div class="crow axis"><div class="cname"></div><div class="ctrack">${ticks}</div></div>${rows}<div class="crow overlay"><div class="cname"></div><div class="ctrack">${serveLines}</div></div></div>`;
   fitTempLabels();
 }
@@ -455,4 +472,13 @@ addEventListener('afterprint', fitTempLabels);
 
 // ---------------------------------------------------------------------------------------------------------------
 
-renderSettings(); bindSettings(); renderDishes(); bindDishes(); run();
+const live = makeCook({
+  $, esc, dur, toMin, clone, showT,
+  post: (m) => worker.postMessage(m),
+  // what the page shows while a dinner is under way: names, clock and temperatures come from its own menu and plan
+  use: (ses, plan) => { menu = ses.menu; lastP = { ...(plan ?? ses.plan).P, shift: (plan ? plan.atShift : ses.shift) }; },
+  clock, events, compromises, renderChart, ovenName,
+  current: () => (lastR ? { menu: clone(menu), plan: lastR, problem: toProblem(menu) } : null),
+  stopped: (m) => { menu = m; save(); renderSettings(); renderDishes(); run(); },
+});
+renderSettings(); bindSettings(); renderDishes(); bindDishes(); if (!live.resume()) run();

@@ -233,7 +233,10 @@ test('the balance: cheapest of all serving times, each 5 minutes late costing 3'
     const now = 12 + Math.floor(rnd() * 20);
     follow(ses, 0, now, () => Math.floor(rnd() * 8));
     const all = Array.from({ length: 37 }, (_, s) => at(ses, now, s, 600)).map((x, s) => (x.ok ? x.best.cost + 3 * s : Infinity));
-    const { best } = replan(ses, now, (s) => at(ses, now, s, 600));
+    const { best, all: full } = replan(ses, now, (s) => at(ses, now, s, 600));
+    const tab = Array.from({ length: 37 }, (_, s) => at(ses, now, s, 600)).map((x, s) => x.ok ? [x.best.chosen.filter((o) => o.dropped).length, x.best.cost + 3 * s] : [99, 0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    assert.equal(full.dropped, tab[0][0]);
+    assert.ok(Math.abs(full.total - tab[0][1]) < 1e-9, 'fewest dishes left out, then cheapest');
     assert.ok(Math.abs(best.total - Math.min(...all)) < 1e-9, `${best.total} vs ${Math.min(...all)}`);
     if (best.shift) later++;
   }
@@ -246,4 +249,21 @@ test('lateness that has already happened does not use up the pauses the recipe a
   const { best } = replan(ses, 20, (s) => at(ses, 20, s));
   assert.equal(best.r.best.chosen[0].steps[0].to, 12);
   assert.ok(best.r.best.chosen[0].steps[1].from >= 20);
+});
+
+test('odd histories (oven off, wrong temperature): the search still finds the brute-force best', () => {
+  let n = 0;
+  for (let i = 0; i < 120; i++) {
+    const { ses, r } = start(M([0, 1].map((j) => ({ name: 'D' + j, hold: pick([0, 10]), steps: [oven(pick([30, 45, 60]), pick([180, 190, 200])), ...(rnd() < 0.5 ? [{ kind: 'prep', min: 5, wait: 5 }] : [])] })), { from: '13:30' }));
+    if (!r.ok) continue;
+    const now = 6 + Math.floor(rnd() * 8);
+    ses.ticks = { 's:0:0': now - 1 - Math.floor(rnd() * 5) };
+    if (rnd() < 0.8) ses.temps = [{ oven: 0, slot: now - 1 - Math.floor(rnd() * 5), temp: pick([160, 180, 200, 220]) }];
+    const p = liveProblem(ses, now, 0), a = solve(p), b = bruteForce(p);
+    if (!a.ok) { assert.equal(b, Infinity); continue; }
+    n++;
+    assert.ok(Math.abs(a.best.cost - b) < 1e-6, `${a.best.cost} vs ${b}: ${JSON.stringify(ses)}`);
+  }
+  console.log({ n });
+  assert.ok(n > 40);
 });
