@@ -268,9 +268,10 @@ function bindDishes() {
     delete menu.source; renderDishes(); changed(0);
     const inp = $('#dishes .dish:last-child .f-name'); inp.focus(); inp.select();
   });
-  $('#example').addEventListener('click', () => { menu = clone(EXAMPLE); openDishes.clear(); renderSettings(); renderDishes(); changed(0); });
+  $('#example').addEventListener('click', () => { if (!linked) setAside(menu); menu = clone(EXAMPLE); openDishes.clear(); renderSettings(); renderDishes(); changed(0); });
   $('#empty').addEventListener('click', () => {
-    if (!confirm('Remove every dish and start an empty menu?')) return;
+    if (!confirm('Remove every dish and start an empty menu?' + (!linked && raw(STORE) === lastRaw && lastRaw !== null && menu.dishes.length && !same(menu, EXAMPLE) ? ' This one is kept in this browser, and you can switch back to it.' : ''))) return;
+    if (!linked) setAside(clone(menu));
     menu.dishes = []; openDishes.clear(); delete menu.source; renderDishes(); changed(0);
   });
   $('#share').addEventListener('click', async () => {

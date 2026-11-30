@@ -80,6 +80,12 @@ with sync_playwright() as p:
     rename(B, 'Goose') if False else None
     B.evaluate("document.querySelector('#rings').value=2; document.querySelector('#rings').dispatchEvent(new Event('change',{bubbles:true}))"); B.clock.run_for(1000)
     m = stored(B); ok('an edit in one tab does not undo one made in the other', m['dishes'][0]['name'] == 'Goose' and m['rings'] == 2, (m['dishes'][0]['name'], m['rings'])); c.close()
+    # 6b loading the example or starting empty must not cost me my menu
+    for btn in ('#example', '#empty'):
+        c = b.new_context(); pg = open_(c); ready(pg); rename(pg, 'Mine'); pg.click(btn); pg.clock.run_for(500); pg.wait_for_timeout(300)
+        ok(f'my menu can be brought back after {btn}', pg.locator('#ownback').is_visible())
+        if pg.locator('#ownback').is_visible(): pg.click('#ownback'); ok('...and is', names(pg)[0] == 'Mine', names(pg)[:1])
+        pg.reload(); pg.wait_for_timeout(500); ok('...also after a reload', names(pg)[0] == 'Mine', names(pg)[:1]); c.close()
     # 7 beep after a reload
     c = b.new_context(); A = open_(c); ready(A); A.add_init_script("window.__beeps=0;const O=AudioContext.prototype.createOscillator;AudioContext.prototype.createOscillator=function(){window.__beeps++;return O.call(this)}")
     A.reload(); ready(A); A.click('#cook'); A.wait_for_timeout(300); A.locator('#live input[data-a=sound]').click(); A.wait_for_timeout(200)
