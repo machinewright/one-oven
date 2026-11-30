@@ -9,14 +9,15 @@
 //   text   the sentence; `mark` where the time stands in it, `at` where it stands in the recipe
 
 const FRAC = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3 };
-const WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty-five': 45 };
-const NUM = String.raw`(?:\d+\s+\d\/\d|\d+\/\d|\d+(?:\.\d+)?\s*[½¼¾⅓⅔]?|[½¼¾⅓⅔]|forty-five|fifteen|twenty|thirty|forty|twelve|seven|eight|three|four|five|nine|one|two|six|ten|an?)`;
+const WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+const NUM = String.raw`(?:\d+\s+\d\/\d|\d+\/\d|\d+(?:\.\d+)?\s*[½¼¾⅓⅔]?|[½¼¾⅓⅔]|(?:twenty|thirty|forty|fifty)[- ](?:one|two|three|four|five|six|seven|eight|nine)|fifteen|twenty|thirty|forty|fifty|twelve|seven|eight|three|four|five|nine|one|two|six|ten|an?)`;
 const UNIT = String.raw`(?:hours?|hrs?|h|minutes?|mins?|min)`;
 const TO = String.raw`\s*(?:-|–|—|to|or)\s*`;
 const num = (s) => {
   s = s.trim().toLowerCase();
   if (WORD[s]) return WORD[s];
   let m;
+  if ((m = s.match(/^(\w+)[- ](\w+)$/)) && WORD[m[1]] >= 20 && WORD[m[2]] < 10) return WORD[m[1]] + WORD[m[2]];
   if ((m = s.match(/^(\d+)\s+(\d)\/(\d)$/))) return +m[1] + m[2] / m[3];
   if ((m = s.match(/^(\d+)\/(\d)$/))) return m[1] / m[2];
   if ((m = s.match(/^(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔])$/))) return +(m[1] ?? 0) + FRAC[m[2]];
@@ -27,29 +28,40 @@ const perUnit = (u) => (/^h/i.test(u) ? 60 : 1);
 // Every length of time in the text: { at, end, min, max }.
 export function times(text) {
   const out = [];
-  const half = String.raw`(?<half>half an hour|half hour)|(?<andhalf>(?:an|one) hour and a half|(?<ah>${NUM}) and a half hours?)`;
-  const range = String.raw`(?<a>${NUM})\s*(?:-\s*)?(?<u1>${UNIT})?\b(?:\.(?=\s*(?:-|–|to|or|and|\d)))?${TO}(?:about |another )?(?<b>${NUM})\s*(?:-\s*)?(?<u2>${UNIT})\b`;
-  const single = String.raw`(?<n>${NUM})\s*(?:-\s*)?(?:more |extra |further |additional )?(?<u>${UNIT})\b\.?(?:\s*(?:and\s+|,\s*)?(?<n2>${NUM})\s*(?<u3>minutes?|mins?|min)\b)?`;
-  const re = new RegExp(String.raw`(?<![\w./½¼¾⅓⅔])(?:${half}|${range}|${single})`, 'gi');
+  const half = String.raw`(?<oneortwo>(?:a|an|one|another) (?:minute|min|hour|hr) or (?:two|so))\b|(?<one>another (?:minute|hour))\b|(?<half>half an hour|half hour)|(?<andhalf>(?:an|one) hour and a half|(?<ah>${NUM}) and a half hours?)`;
+  // "1 hour 15 to 1 hour 30 minutes", "1h30", "an hour and three quarters"
+  const two = String.raw`(?<h1>\d+)\s*(?:hours?|hrs?|h)\.?\s*(?:and\s+)?(?<m1>\d+)\s*(?:minutes?|mins?|min|m)?${TO}(?<h2>\d+)\s*(?:hours?|hrs?|h)\.?\s*(?:and\s+)?(?<m2>\d+)(?:\s*(?:minutes?|mins?|min|m))?\b|(?<h3>\d+)\s?h\s?(?<m3>\d{2})\b(?!\s*(?:-|–|to))|(?<tq>three[ -]quarters of an hour|3\/4 (?:of an )?hour)|(?<q>(?:a )?quarter of an hour)|(?<hq>(?:an|one) hour and (?:a |three )quarters?)`;
+  const range = String.raw`(?<a>${NUM})(?!-(?:one|two|three|four|five|six|seven|eight|nine)\b)\s*(?:-\s*)?(?:(?<u1>${UNIT})\b)?(?:\.(?=\s*(?:-|–|to|or|and|\d)))?${TO}(?:about |another )?(?<b>${NUM})\s*(?:-\s*)?(?:more |extra |further |additional )?(?<u2>${UNIT})\b`;
+  const single = String.raw`(?<n>${NUM})\s*(?:-\s*)?(?:more |extra |further |additional )?(?<u>${UNIT})\b\.?(?:\s*(?:and\s+|,\s*)?(?<n2>${NUM})\s*(?<u3>minutes?|mins?|min)\b|(?<=\bh(?:ou)?rs?\.?)\s+(?<n4>[1-5][05])\b(?!\s*(?:°|º|g\b|ml|degrees|C\b|F\b|%|\/|-|–)))?`;
+  const re = new RegExp(String.raw`(?<![\w./½¼¾⅓⅔])(?:${two}|${half}|${range}|${single})`, 'gi');
   for (const m of text.matchAll(re)) {
     const g = m.groups; let min, max;
-    if (g.half) min = 30;
+    if (g.h1) { min = +g.h1 * 60 + +g.m1; max = +g.h2 * 60 + +g.m2; if (max < min) max = min; }
+    else if (g.h3) min = +g.h3 * 60 + +g.m3;
+    else if (g.tq) min = 45;
+    else if (g.q) min = 15;
+    else if (g.hq) min = /three/i.test(g.hq) ? 105 : 75;
+    else if (g.oneortwo) { const u = /hour|hr/i.test(m[0]) ? 60 : 1; min = u; if (/two$/i.test(m[0])) max = 2 * u; }
+    else if (g.one) min = /hour/i.test(m[0]) ? 60 : 1;
+    else if (g.half) min = 30;
     else if (g.andhalf) min = (g.ah ? num(g.ah) : 1) * 60 + 30;
     else if (g.a) {
       // "1 hour or 2": the first unit counts only if it's there; "1 hour 10 to 1 hour 20" isn't a range this reads
       const u2 = perUnit(g.u2), u1 = g.u1 ? perUnit(g.u1) : u2;
       min = num(g.a) * u1; max = num(g.b) * u2;
+      if (!g.u1 && u2 === 60 && num(g.a) > num(g.b)) min = num(g.a); // "30 to an hour" can only be minutes
       const extra = text.slice(m.index + m[0].length).match(/^\s*(?:and\s+)?(\d+)\s*min(?:ute)?s?\b/i); // "1 hour to 1 hour 15 minutes"
       if (extra && u2 === 60) { max += +extra[1]; m[0] += extra[0]; }
-      if (max < min) { max = min; }
+      if (max < min) { min = num(g.b) * u2; max = min; } // not a range
     } else {
       const u = perUnit(g.u);
       if (/^h$/i.test(g.u) && !/^\d/.test(g.n)) continue;
       min = num(g.n) * u;
+      if (g.n4) { if (u === 60) min += +g.n4; else m[0] = m[0].slice(0, -g.n4.length).trimEnd(); }
       if (g.n2) { if (u === 60) min += num(g.n2); else m[0] = m[0].slice(0, m[0].length - (m[0].length - m[0].search(new RegExp(String.raw`\s*(?:and\s+|,\s*)?${NUM}\s*(?:minutes?|mins?|min)$`, 'i')))); }
     }
     if (!(min > 0) || (out.length && m.index < out[out.length - 1].end)) continue;
-    const t = { at: m.index, end: m.index + m[0].length, min };
+    const t = { at: m.index, end: m.index + m[0].replace(/[.\s]+$/, '').length, min };
     if (max > min) t.max = max;
     out.push(t);
   }
@@ -66,7 +78,7 @@ const GAS = { '1/4': 110, '¼': 110, '1/2': 120, '½': 120, 1: 140, 2: 150, 3: 1
 // Every oven temperature in the text: { at, end, temp, why }. "200C/180C fan/gas 6" is one.
 export function temps(text, { fan = false, unit = 'C' } = {}) {
   const found = [];
-  const re = /(fan(?:[ -](?:forced|assisted|oven))?(?: oven)?\s*(?:at\s*)?)?(?:(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*[CF]?\s*(?:-|–|to)\s*)?(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*(c(?:elsius|entigrade)?|f(?:ahrenheit)?)\b(\s*\(?(?:fan|convection)(?:[ -](?:forced|assisted|oven))?)?|gas(?: ?mark)?\s*(¼|½|1\/[24]|\d)\b/gi;
+  const re = /(fan(?:[ -](?:forced|assisted|oven))?(?: oven)?\s*(?:at\s*)?)?(?:(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*[CF]?\s*(?:-|–|to)\s*)?(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*(c(?:elsius|entigrade)?|f(?:ahrenheit)?)\b(\s*\(?(?:fan|convection)(?:[ -](?:forced|assisted|oven))?)?|gas(?: ?mark)?\s*(¼|½|1\/[24]|\d)(?![\d\w])/gi;
   for (const m of text.matchAll(re)) {
     if (m[6]) { if (GAS[m[6]]) found.push({ at: m.index, end: m.index + m[0].length, gas: GAS[m[6]] }); continue; }
     const f = /^f/i.test(m[4]), v = +m[3], lo = m[2] ? +m[2] : v;
@@ -75,7 +87,8 @@ export function temps(text, { fan = false, unit = 'C' } = {}) {
     const about = before.match(/.*\b(internal|thermometer|reach\w*|registers?|reads?|oil|fat|syrup|sugar|caramel)\b([^.]*)$/is);
     if (about && !/\b(oven|roast|bak)/i.test(about[2])) continue;
     const C = (x) => (f ? (x - 32) * 5 / 9 : x);
-    found.push({ at: m.index, end: m.index + m[0].length, f, v: C(v), lo: C(lo), fan: !!(m[1] || m[5]) });
+    const isRange = C(lo) >= 90 && lo < v && C(v) - C(lo) <= 60;
+    found.push({ at: m.index, end: m.index + m[0].length, f, v: C(v), lo: isRange ? C(lo) : C(v), fan: !!(m[1] || m[5]) });
   }
   const groups = [];
   for (const t of found) {
@@ -111,14 +124,14 @@ function sentences(text) {
 
 // What words say about where the food is. The nearest one before the time decides; failing that, the nearest after it.
 const COOK = [
-  ['oven', /\b(?:(?:re)?bak(?:e|es|ed|ing)(?! ?(?:ing )?(?:powder|soda|sheet|tray|dish|pan|tin|paper|parchment|beans|stone))|(?<!dry[ -])roast(?:ing)?(?! ?(?:pan|tin|tray|dish|rack|potato\w*|chicken|meat|beef|lamb|pork|turkey|duck\w*|vegetables|parsnips|carrots|beets|ham|bag|itself))|braise|gratinate|(?:in|into|to|of) (?:the |a |an |your |one )?(?:[^\s.,;]+ ){0,4}?oven(?!proof|[ -](?:proof|safe|dish|mitt|rack|bag|glove)))\b/gi],
-  ['grill', /\b(?:broil(?:er|ing)?|grill(?:ing)?)\b(?! pan)/gi],
+  ['oven', /\b(?:(?:re)?bak(?:e|es|ed|ing)(?! ?(?:ing )?(?:powder|soda|sheet|tray|dish|pan|tin|paper|parchment|beans|stone))|(?:(?<=^\s*|[,;] |\band |\bthen )roast(?= )|(?<!dry[ -])roast(?:ing)?)(?! ?(?:pan|tin|tray|dish|rack)\b)(?!(?<!^\s*roast|[,;] roast|\band roast|\bthen roast) ?(?:potato\w*|chicken|meat|beef|lamb|pork|turkey|duck\w*|vegetables|parsnips|carrots|beets|ham|bag|itself))|braise|gratinate|(?:in|into|to|of) (?:the |a |an |your |one )?(?:[^\s.,;]+ ){0,4}?oven(?!proof|[ -](?:proof|safe|dish|mitt|rack|bag|glove)))\b/gi],
+  ['grill', /\b(?:broil(?:er|ing)?|grill(?:ing)?|barbecue|(?:over|on) [\w -]*coals)\b(?! pan)/gi],
   ['micro', /\bmicrowav\w+/gi],
   ['hob', /\b(?:(?:stir-?|deep-?|pan-?|shallow-?|air-?)?fr(?:y|ies|ying)(?! ?pan)|saut[eé](?:ing)?(?! pan)|simmer(?:s|ing)?|(?<!to a )(?<!to the )(?:par-?)?boil(?:s|ing)?(?! ?water)|poach(?:ing)?|steam(?:ing)?(?!er)|sear(?:ing)?|blanch|sweat|caramelis?z?e|dry[ -]roast|toast(?:ing)?|brown(?:ing)?(?= (?:the|it|them|on|all|over|for|\w+ in))|(?<!pre)heat(?= (?:the|a|some|\d|oil|butter|until|through|gently|for|over|in))|reduce by|reduce for|soften|melt|thicken)\b/gi],
   ['cook', /\b(?:cook(?:ing|s)?(?! ?(?:book|pot|ie|ware|time))|warm through|reheat|keep warm|bubble)\b/gi],
   ['rest', /\b(?:rest(?:s|ing)?(?! of| in)|stand(?:ing)?|steep)\b/gi],
-  ['other', /\b(?:chill(?:ing)?|refrigerat\w+|fridge|marinat\w+|soak(?:ing)?|ris(?:e|en|ing)|prov(?:e|ing)|proof|cool(?:ing)?|freez\w+|infuse|sit|dry(?!,? well| the| with)|thaw|defrost|leave|wait|set aside|hang|drain|salt(?= for)|ferment)\b/gi],
-  ['prep', /\b(?:knead(?:ing)?|whisk(?:ing)?|beat(?:ing)?|whip|mix(?:ing)?|blend(?:ing)?|process|cream(?= the)|carve|chop|peel|pound|stir(?:ring)?|shake|toss|massage|roll)\b/gi],
+  ['other', /\b(?:chill(?:ing)?|refrigerat\w+|fridge|marinat\w+|soak(?:ing)?|ris(?:e|en|ing)|prov(?:e|ing)|proof|cool(?:ing)?|freez\w+|infuse|sit|dry(?!,? well| the| with)|thaw|defrost|leave|wait|set aside|relax|hang|drain|salt(?= for)|ferment)\b/gi],
+  ['prep', /\b(?:knead(?:ing)?|whisk(?:ing)?|beat(?:ing)?|whip(?:ping)?|mix(?:ing)?|blend(?:ing)?|process|cream(?= the)|carve|chop|peel|pound|stir(?:ring)?|shake|toss|massage|roll)\b/gi],
 ];
 const HANDS = /\b(?:fr(?:y|ies|ying)|saut|stir|sear|brown|whisk|caramel|toast|dry[ -]roast)/i;
 
@@ -129,7 +142,7 @@ function words(s) {
 }
 
 export function findSteps(recipe, opt = {}) {
-  const text = recipe.replace(/[éè]/g, 'e').replace(/[’‘]/g, "'").replace(/\r/g, ' ').replace(/[\u00a0\u2009\u202f]/g, ' '); // same length, so places in it are places in the recipe
+  const text = recipe.replace(/[éè]/g, 'e').replace(/[’‘]/g, "'").replace(/⁄/g, '/').replace(/\r/g, ' ').replace(/[\u00a0\u2009\u202f]/g, ' '); // same length, so places in it are places in the recipe
   const T = times(text), H = temps(text, opt), out = [], skipped = [];
   let place = null, temp = null, tempWhy = [], parallel = -1, cooked = false; // place: where the food is, as far as the text has said
   for (const s of sentences(text)) {
