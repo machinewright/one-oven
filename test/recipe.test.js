@@ -65,3 +65,16 @@ test('any text at all is read without trouble, quickly', () => {
   for (let i = 0; i < 1500; i++) { const s = Array.from({ length: 1 + rnd(40) }, () => bits[rnd(bits.length)]).join(''); for (const r of findSteps(s)) { assert.ok(r.min === null || r.min > 0, s); assert.ok(r.max === undefined || r.max > r.min, s); assert.ok(r.temp == null || (r.temp >= 90 && r.temp <= 300), s); } }
   for (const long of ['1 '.repeat(10000), 'a '.repeat(10000), 'place in the '.repeat(1500), '1 hour 1 to '.repeat(1600), 'x'.repeat(20000), 'over medium '.repeat(1600), 'transfer '.repeat(2000)]) { const t = Date.now(); findSteps(long); assert.ok(Date.now() - t < 1500, `${long.slice(0, 20)}: ${Date.now() - t} ms`); }
 });
+
+test('what the recipe leaves open is said', () => {
+  const why = (s, i = 0) => findSteps(s)[i].why.join();
+  assert.match(why('Bring to the boil and simmer for 5 mins.'), /come to the boil/);
+  assert.match(why('Bring to a rapid boil, then cook for 5 mins.'), /come to the boil/);
+  assert.equal(why('Simmer for 5 mins, then bring to the boil.'), '');
+  assert.match(why('Roast for 20 minutes per pound.'), /weight/);
+  assert.match(why('Bake until golden.'), /no time/);
+  assert.match(why('Bake for 10 minutes.'), /no temperature/);
+  assert.match(why('Grill for 5 minutes.'), /under the grill/);
+  assert.match(why('Fry for 2 minutes each side.'), /twice/);
+  assert.match(why('Microwave for 5 minutes.'), /microwave/);
+});

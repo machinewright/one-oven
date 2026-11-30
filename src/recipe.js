@@ -194,6 +194,7 @@ export function findSteps(recipe, opt = {}) {
       if (gadget) { kind = 'other'; why.length = 0; why.push(`in the ${gadget[0].toLowerCase()}`); }
       const st = { kind, min: t.min, text: quote, mark: mark(t), at: t.at, why, use: true, word, w: w ? w.w : '' };
       if (t.max) st.max = t.max;
+      if (kind === 'hob' && /\b(?:to (?:the|a) (?:\w+ )?(?:boil|simmer)|boiling point)\b/i.test(text.slice(prevEnd, t.at))) why.push('the time it takes to come to the boil isn\u2019t counted: add it');
       if (kind === 'micro') { st.kind = 'other'; why.push('in the microwave'); }
       if (kind === 'grill') { st.kind = 'oven'; why.push('under the grill (broiler): the oven can’t do anything else meanwhile; set a temperature'); st.temp = null; }
       if (kind === 'rest' && !cooked) st.kind = 'other';
