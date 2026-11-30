@@ -135,6 +135,8 @@ test('late and delayed dinners: every replanned dinner obeys the rules, twice ov
       const now = Math.min(at + 4 + Math.floor(rnd() * 18), 40);
       const late = ses.menu.dishes.map(() => (rnd() < 0.5 ? Math.floor(rnd() * 9) : 0));
       follow(ses, at, now, (d) => late[d]);
+      // out of the oven, but nobody has got round to the next step yet
+      ses.menu.dishes.forEach((d, x) => { const k = progress(ses, x, now).length - 1; if (k > 0 && rnd() < 0.3 && ses.ticks[`e:${x}:${k}`] === undefined) { delete ses.ticks[`s:${x}:${k}`]; if (d.steps[k - 1].kind === 'oven') ses.ticks[`e:${x}:${k - 1}`] ??= Math.max(0, now - 4); } });
       ses.menu.dishes.forEach((d, x) => { const pr = progress(ses, x, now); const k = pr.length - 1; if (k >= 0 && !pr[k].ended && rnd() < 0.3) ses.longer[`${x}:${k}`] = 1 + Math.floor(rnd() * 5); });
       const { keep, best } = replan(ses, now, (s) => solve(liveProblem(ses, now, s), { nodeLimit: 800 }), { maxShift: 48 });
       assert.ok(best, `no way on: menu ${i} at ${now}: ${JSON.stringify(ses)}`);
