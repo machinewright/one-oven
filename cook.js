@@ -19,10 +19,13 @@ export function makeCook(app) {
   const lateMin = (e) => (realNow() - ses.base - e.t * MS) / 60000;
   const snap = () => clone({ ticks: ses.ticks, longer: ses.longer, temps: ses.temps, stale: !!ses.stale });
   const inMin = (slot) => Math.round((ses.base + slot * MS - realNow()) / 60000);
-  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(ses)); } catch { /* private mode: it still works until the page is closed */ } };
+  let lastRaw = null;
+  const stored = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
+  const save = () => { try { const s = JSON.stringify(ses); localStorage.setItem(STORE, s); lastRaw = s; } catch { /* private mode: it still works until the page is closed */ } };
 
   // ---- starting and stopping
   function offerStart() {
+    if (sync()) return; // already cooking in another tab
     const c = app.current(); if (!c) return;
     const sb = $('#cookstart');
     const serve = new Date(); serve.setHours(0, toMin(c.menu.serve), 0, 0);
@@ -42,6 +45,7 @@ export function makeCook(app) {
     const menu = c.menu;
     ses = { v: 1, menu, menu0: clone(menu), before: c.problem.startBefore, base, offset, practice: offset !== 0, shift: 0, plan: c.plan, ticks: {}, longer: {}, temps: [], planAt: 0, sound: false };
     offer = waiting = asking = null; msg = ''; dueSeen = new Set(events().filter(isDue).map((e) => e.key));
+    app.taken();
     save(); enter();
     $('#h-live').focus();
   }
@@ -55,6 +59,7 @@ export function makeCook(app) {
   function stop() {
     const m = ses.menu0; ses = null; offer = waiting = asking = null; jobId++;
     try { localStorage.removeItem(STORE); } catch { /* nothing stored */ }
+    lastRaw = null;
     clearInterval(timer); if (wake) { wake.release().catch(() => {}); wake = null; }
     document.body.classList.remove('cooking'); box.hidden = true; box.innerHTML = '';
     document.title = TITLE;
@@ -75,7 +80,10 @@ export function makeCook(app) {
       o.start(audio.currentTime + dt); o.stop(audio.currentTime + dt + 0.2);
     }
   }
-  const soundOn = () => { try { audio ??= new AudioContext(); audio.resume(); } catch { audio = null; } };
+  const soundOn = () => { try { if (!audio) { audio = new AudioContext(); audio.onstatechange = () => draw(); } audio.resume().catch(() => {}); } catch { audio = null; } };
+  // Browsers only allow sound after a tap, so after a reload (or when a call interrupted it) the next tap turns it back on.
+  for (const ev of ['click', 'touchend', 'keydown']) document.addEventListener(ev, () => { if (ses && ses.sound && silent()) soundOn(); }, true);
+  const silent = () => !audio || audio.state !== 'running';
 
   // ---- events of the plan being followed
   function events() { app.use(ses); return app.events(ses.plan); }
@@ -161,6 +169,7 @@ export function makeCook(app) {
     draw();
   }
   function message(m) {
+    if (m.id > 1e6 && sync()) return true;
     if (!waiting || m.id !== waiting.id) return m.id > 1e6;
     const w = waiting; waiting = null;
     if (m.error) { msg = `Something went wrong while replanning: ${m.error}`; draw(); return true; }
@@ -199,7 +208,7 @@ export function makeCook(app) {
     return out;
   }
   function tickClock() {
-    if (!ses) return;
+    if (!ses || sync()) return;
     const due = events().filter(isDue), fresh = due.filter((e) => !dueSeen.has(e.key));
     fresh.forEach((e) => dueSeen.add(e.key));
     if (fresh.length) { beep(); $('#announce').textContent = `Now: ${fresh.map((e) => strip(e.text)).join('; ')}`; }
@@ -239,7 +248,7 @@ export function makeCook(app) {
       return `<li><span><strong>${esc(d.name)}</strong>: ${what}, <span class="note">${left > 0 ? `until ${app.clock(p.due)}` : left === 0 ? 'due now' : `was due at ${app.clock(p.due)}`}</span></span>${offer || waiting ? '' : `<span class="more">needs longer: ${[5, 10, 20].map((n) => `<button type="button" data-a="longer" data-i="${d.index}" data-s="${k}" data-n="${n}" aria-label="${esc(d.name)} needs ${n} more minutes">+${n}</button>`).join('')} min</span>`}</li>`;
     }).join('')}</ul>`;
     if (!offer && !waiting) h += `<div class="buttons tools"><label class="fld">Dinner at another time <input id="newserve" type="time" step="300" value="${pad(serveText(ses.shift))}"></label><button type="button" data-a="move">Replan for this time</button></div>`;
-    h += `<div class="buttons tools"><label class="chk"><input type="checkbox" data-a="sound"${ses.sound ? ' checked' : ''}> Beep when something is due</label><button type="button" data-a="stop">Stop cooking along</button></div>`;
+    h += `<div class="buttons tools"><label class="chk"><input type="checkbox" data-a="sound"${ses.sound ? ' checked' : ''}> Beep when something is due${ses.sound && silent() ? ' <strong>(tap anywhere to let it sound)</strong>' : ''}</label><button type="button" data-a="stop">Stop cooking along</button></div>`;
     h += `<p class="note">Ticks within five minutes of the plan count as on time. Keep this page open: it can’t alert you once it’s closed, or while the phone is locked. ${ses.practice ? '' : 'Your progress is kept if the page reloads. '}Times are a plan, not proof that meat is cooked: use a thermometer.</p>`;
     const list = listHTML(evs);
     const all = h + list;
@@ -283,7 +292,7 @@ export function makeCook(app) {
   // ---- input
   const onChange = (e) => {
     const t = e.target;
-    if (!ses || !t.matches('input[type=checkbox]')) return;
+    if (!ses || !t.matches('input[type=checkbox]') || sync()) return;
     if (t.dataset.a === 'sound') { ses.sound = t.checked; if (t.checked) { soundOn(); beep(); } save(); return; }
     if (!t.dataset.k) return;
     lastHTML = '';
@@ -293,7 +302,7 @@ export function makeCook(app) {
   box.addEventListener('change', onChange);
   $('#steplist').addEventListener('change', onChange);
   box.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-a]'); if (!b || !ses) return;
+    const b = e.target.closest('button[data-a]'); if (!b || !ses || sync()) return;
     const a = b.dataset.a;
     lastHTML = '';
     if (a === 'stop') { if (confirm('Stop cooking along? Your ticks and the replanned times are cleared; the menu stays.')) stop(); }
@@ -326,15 +335,31 @@ export function makeCook(app) {
   });
   $('#cook').addEventListener('click', offerStart);
 
-  function resume() {
+  function parse(raw) {
     let s = null;
-    try { s = JSON.parse(localStorage.getItem(STORE)); } catch { return false; }
-    if (!s || s.v !== 1 || !s.plan || !s.menu) return false;
+    try { s = JSON.parse(raw); } catch { return null; }
+    if (!s || s.v !== 1 || !s.plan || !s.menu) return null;
     const end = s.base + (Math.floor(s.before / SLOT) + s.shift) * MS + 6 * 3600000;
-    if (Date.now() + (s.offset || 0) > end) { try { localStorage.removeItem(STORE); } catch { /* ignore */ } return false; }
-    ses = s; dueSeen = new Set();
+    return Date.now() + (s.offset || 0) > end ? null : s;
+  }
+  function resume() {
+    const raw = stored(), s = parse(raw);
+    if (!s) { if (raw !== null) { try { localStorage.removeItem(STORE); } catch { /* ignore */ } } return false; }
+    ses = s; lastRaw = raw; dueSeen = new Set();
     enter();
     return true;
   }
-  return { message, resume };
+  // The same dinner open in another tab: take over what was ticked, replanned or stopped there. True if something had changed.
+  function sync() {
+    const raw = stored();
+    if (raw === lastRaw) return false;
+    const s = parse(raw);
+    if (!s && !ses) return false;
+    lastRaw = raw; jobId++; offer = waiting = asking = undo = null;
+    if (!s) { ses = null; clearInterval(timer); location.reload(); return true; } // stopped there
+    const was = ses; ses = s; msg = was ? 'Updated from this page in another tab.' : ''; lastHTML = '';
+    if (!was) { dueSeen = new Set(); $('#cookstart').hidden = true; enter(); } else draw();
+    return true;
+  }
+  return { message, resume, sync, active: () => !!ses };
 }
