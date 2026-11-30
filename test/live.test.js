@@ -303,3 +303,10 @@ test('an oven set to the wrong temperature this very minute: the new plan sets i
   const run = at(ses, 24).best.sched[0].find((x) => x.from >= 24);
   assert.ok(run && run.fresh && run.was === 160 && run.temp === 200);
 });
+
+test('a flexible job only excuses a clash while it must run, not for as long as it could', () => {
+  const { ses } = start(M([{ name: 'A', hold: 60, steps: [{ kind: 'prep', min: 20, max: 60 }] }, { name: 'B', hold: 60, steps: [{ kind: 'prep', min: 60 }] }, { name: 'C', hold: 0, steps: [{ kind: 'prep', min: 20 }] }]));
+  ses.ticks = { 's:0:0': 18, 's:1:0': 18 };
+  const r = at(ses, 19, -5);
+  assert.ok(r.best.chosen[2].dropped, 'dinner at 14:35, hands full until 14:30: no time for C');
+});
