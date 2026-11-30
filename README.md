@@ -30,7 +30,10 @@ When it can't all fit, it says exactly which compromise it made and why.
 - "Paste a recipe" (`src/recipe.js`, `paste.js`): rules that find times, oven temperatures and where the food is in a recipe's
   method. Everything found is shown for checking, and every time in the text is either a step or listed as left out
   (tested). First-sight results on 74 Wikibooks recipes, labelled by DeepSeek V4 Pro: 188 of 197 times found, 177 of
-  those with the right kind of step, 42 of 43 oven temperatures. The labels weren't corrected by hand.
+  those with the right kind of step, 42 of 43 oven temperatures. The labels weren't corrected by hand. **Correction, 2026-11-30:** from about 07:30 CET until that
+  evening "200C (fan 180C)" was read the wrong way round. Found on 47 unseen British recipes (DeepSeek V4 Pro and Claude Sonnet labels,
+  disagreements settled by me): first sight 117 of 120 times, 109 in the right place, 30 of 59 temperatures, all 29 wrong ones this
+  mistake. `test/fan.test.js` has some 50 ways of writing the pair.
 - A menu that comes from a link or from storage goes through `src/menu.js` first: only known fields, types and ranges get
   through. The page keeps several tabs in step, and sets your own menu aside when you start using one from a link.
   `proto/tabs/check.py` plays those cases in a real browser.

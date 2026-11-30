@@ -28,7 +28,7 @@ const perUnit = (u) => (/^h/i.test(u) ? 60 : 1);
 // Every length of time in the text: { at, end, min, max }.
 export function times(text) {
   const out = [];
-  const half = String.raw`(?<oneortwo>(?:a|an|one|another) (?:minute|min|hour|hr) or (?:two|so))\b|(?<one>another (?:minute|hour))\b|(?<half>half an hour|half hour)|(?<andhalf>(?:an|one) hour and a half|(?<ah>${NUM}) and a half hours?)`;
+  const half = String.raw`(?<couple>a couple of (?:more )?(?:minutes|mins|hours))\b|(?<oneortwo>(?:a|an|one|another) (?:minute|min|hour|hr) or (?:two|so))\b|(?<one>another (?:minute|hour))\b|(?<half>half an hour|half hour)|(?<andhalf>(?:an|one) hour and a half|(?<ah>${NUM}) and a half hours?)`;
   // "1 hour 15 to 1 hour 30 minutes", "1h30", "an hour and three quarters"
   const two = String.raw`(?<h1>\d+)\s*(?:hours?|hrs?|h)\.?\s*(?:and\s+)?(?<m1>\d+)\s*(?:minutes?|mins?|min|m)?${TO}(?<h2>\d+)\s*(?:hours?|hrs?|h)\.?\s*(?:and\s+)?(?<m2>\d+)(?:\s*(?:minutes?|mins?|min|m))?\b|(?<h3>\d+)\s?h\s?(?<m3>\d{2})\b(?!\s*(?:-|–|to))|(?<tq>three[ -]quarters of an hour|3\/4 (?:of an )?hour)|(?<q>(?:a )?quarter of an hour)|(?<hq>(?:an|one) hour and (?:a |three )quarters?)`;
   const range = String.raw`(?<a>${NUM})(?!-(?:one|two|three|four|five|six|seven|eight|nine)\b)\s*(?:-\s*)?(?:(?<u1>${UNIT})\b)?(?:\.(?=\s*(?:-|–|to|or|and|\d)))?${TO}(?:about |another )?(?<b>${NUM})\s*(?:-\s*)?(?:more |extra |further |additional )?(?<u2>${UNIT})\b`;
@@ -43,6 +43,7 @@ export function times(text) {
     else if (g.hq) min = /three/i.test(g.hq) ? 105 : 75;
     else if (g.oneortwo) { const u = /hour|hr/i.test(m[0]) ? 60 : 1; min = u; if (/two$/i.test(m[0])) max = 2 * u; }
     else if (g.one) min = /hour/i.test(m[0]) ? 60 : 1;
+    else if (g.couple) min = /hour/i.test(m[0]) ? 120 : 2;
     else if (g.half) min = 30;
     else if (g.andhalf) min = (g.ah ? num(g.ah) : 1) * 60 + 30;
     else if (g.a) {
@@ -95,10 +96,17 @@ export function temps(text, { fan = false, unit = 'C' } = {}) {
   for (const t of found) {
     const g = groups[groups.length - 1];
     const gap = g ? text.slice(g.end, t.at) : '';
-    if (g && gap.length <= 14 && !/\b(then|and|reduce|lower|until|for|turn|increase)\b|[.;!?]\s/i.test(gap)) { g.all.push(t); g.end = t.end; } else groups.push({ at: t.at, end: t.end, all: [t] });
+    const bareGap = gap.replace(/conventional|static/i, ''), ifFan = /^[^.;!?\d]{0,14}$/.test(bareGap) && /^[^.;!?\d\/\w]{0,3}(?:if|for|in|with|when)\b[^.;!?\d\/]{0,20}\bfan\b/i.test(text.slice(t.end)) && !/\bfan\b/i.test(text.slice(g?.at ?? 0, t.at)); // "(reduce to 180C if fan)"
+    if (g && bareGap.length <= 14 && (ifFan && /\b(?:reduce|lower|turn|or)\b|\bfor\b/i.test(gap) && !/\bthen|minutes?\b/i.test(gap) || !/\b(then|and|reduce|lower|until|for|turn|increase)\b|[.;!?]\s/i.test(gap))) { g.all.push(t); g.end = t.end; } else groups.push({ at: t.at, end: t.end, all: [t] });
   }
   return groups.map(({ at, end, all }) => {
     const why = [];
+    // Two figures and the word "fan": the fan's is the lower one, wherever the word stands ("200C (fan 180C", "200C/180C fan").
+    const deg = all.filter((t) => !t.gas), hi = Math.max(...deg.map((t) => t.v)), low = Math.min(...deg.map((t) => t.v));
+    if (deg.length > 1 && (/\b(?:fan|convection)/i.test(text.slice(at, end)) || /^[^.;!?\d\/]{0,30}\bfan\b/i.test(text.slice(end)))) {
+      if (hi - low >= 8 && hi - low <= 35) for (const t of deg) t.fan = t.v - low < hi - t.v;
+      else if (hi - low < 8 && deg.some((t) => t.fan)) for (const t of deg) t.fan = true; // one temperature in two units
+    }
     const pick = (list) => list.find((t) => t.f === (unit === 'F')) ?? list[0];
     const fans = all.filter((t) => t.fan), conv = all.filter((t) => !t.fan && !t.gas), gas = all.filter((t) => t.gas);
     let t = fan ? pick(fans) : pick(conv) ?? gas[0];
@@ -128,7 +136,7 @@ function sentences(text) {
 const COOK = [
   ['oven', /\b(?:(?:re)?bak(?:e|es|ed|ing)(?! ?(?:ing )?(?:powder|soda|sheet|tray|dish|pan|tin|paper|parchment|beans|stone))|(?:(?<=^\s*|[,;] |\band |\bthen )roast(?= )|(?<!dry[ -])roast(?:ing)?)(?! ?(?:pan|tin|tray|dish|rack)\b)(?!(?<!^\s*roast|[,;] roast|\band roast|\bthen roast) ?(?:potato\w*|chicken|meat|beef|lamb|pork|turkey|duck\w*|vegetables|parsnips|carrots|beets|ham|bag|itself))|braise|gratinate|(?:in|into|to|of) (?:the |a |an |your |one )?(?:[^\s.,;]+ ){0,4}?oven(?!proof|[ -](?:proof|safe|dish|mitt|rack|bag|glove)))\b/gi],
   ['grill', /\b(?:broil(?:er|ing)?|grill(?:ing)?|barbecue|(?:over|on) [\w -]*coals)\b(?! pan)/gi],
-  ['micro', /\bmicrowav\w+/gi],
+  ['micro', /\bmicrowav\w+|\b(?:on|at) (?:full|high) power/gi],
   ['hob', /\b(?:(?:stir-?|deep-?|pan-?|shallow-?|air-?)?fr(?:y|ies|ying)(?! ?pan)|saut[eé](?:ing)?(?! pan)|simmer(?:s|ing)?|(?<!to a )(?<!to the )(?:par-?)?boil(?:s|ing)?(?! ?water)|poach(?:ing)?|steam(?:ing)?(?!er)|sear(?:ing)?|blanch|sweat|caramelis?z?e|dry[ -]roast|toast(?:ing)?|brown(?:ing)?(?= (?:the|it|them|on|all|over|for|\w+ in))|(?<!pre)heat(?= (?:the|a|some|\d|oil|butter|until|through|gently|for|over|in))|reduce by|reduce for|soften|melt|thicken)\b/gi],
   ['cook', /\b(?:cook(?:ing|s)?(?! ?(?:book|pot|ie|ware|time))|warm through|reheat|keep warm|bubble)\b/gi],
   ['rest', /\b(?:rest(?:s|ing)?(?! of| in)|stand(?:ing)?|steep)\b/gi],
@@ -155,7 +163,7 @@ export function findSteps(recipe, opt = {}) {
     if (/\b(?:meanwhile|in the meantime|at the same time|while (?:the |it|they|that|this|you|your|\w+ (?:is|are))|as the \w+ (?:cooks?|bakes?|roasts?))/i.test(str) && !/^while (?:still )?(?:warm|hot)/i.test(quote)) parallel = s.para;
     else if (parallel === s.para && /\b(?:(?:once|when) (?:the|it|they)|rest\b|out of the oven|from the oven|carve)|^(?:then )?(?:roast|bake)\b/i.test(quote)) parallel = -1; // back to the main thing
     const par = parallel === s.para;
-    const optional = /^(?:if\b|alternative|optional|for a .{0,30}version|you can|to (?:freeze|store|keep|make ahead))|\balternatively\b|\b(?:if|should) (?:it|they|the \w+) (?:is|are|seems?|looks?|isn't|aren't|needs?)\b/i.test(quote);
+    const optional = /^(?:(?:or,? )?if\b|alternative|optional|for a .{0,30}version|you can|to (?:freeze|store|keep|make ahead))|\balternatively\b|\b(?:if|should) (?:it|they|the \w+) (?:is|are|seems?|looks?|isn't|aren't|needs?)\b/i.test(quote);
     const tempBefore = temp, whyBefore = tempWhy;
     let moved = false;
     for (let i = 0; i < ts.length; i++) {
@@ -165,6 +173,7 @@ export function findSteps(recipe, opt = {}) {
       // times that belong to another step
       if (/\b(?:every|each|after(?: (?:about|around|the first))?|(?:the )?(?:last|final|first)|within|no (?:longer|more) than|for the (?:last|final|first)|than|halfway|time:?|takes?:?|total:?)\s*(?:of\s*)?(?:about\s+|approximately\s+|roughly\s+|around\s+)?$/i.test(close) && !/\btakes? (?:about |around |approximately )?$/i.test(close)) { skipped.push({ text: quote, mark: mark(t) }); continue; }
       if (out.length && out[out.length - 1].min === null && /\([^)]*$/.test(text.slice(out[out.length - 1].at, t.at))) { skipped.push({ text: quote, mark: mark(t) }); continue; } // "1 hour/kg (a 7 kg ham takes 7 hours)"
+      if (/\b(?:once|when|after) [^.;]*\b(?:has|have|had) been\b[^.;,]*\bfor (?:about |around )?$/i.test(text.slice(s.from, t.at))) { skipped.push({ text: quote, mark: mark(t) }); continue; } // "once the casserole has been in for 70 minutes"
       if (/\(\s*or\s*$/i.test(close) || /^\s*(?:marks?|timer|intervals)\b/i.test(post)) { skipped.push({ text: quote, mark: mark(t) }); continue; }
       if (/^[^.]{0,12}\b(?:days?|weeks?|months?)\b/i.test(post) && /(?:-|–|to|or)\s*$/.test(text.slice(t.at, t.end))) { skipped.push({ text: quote, mark: mark(t) }); continue; }
       if (/^\s*(?:or (?:so|more) )?(?:before|ahead of) (?:cooking|roasting|baking|you (?:want to )?(?:cook|roast)|(?:it|they) goe?s? in)/i.test(post) || /^\s*before (?:cooking|roasting|baking)/i.test(post)) {
@@ -188,6 +197,7 @@ export function findSteps(recipe, opt = {}) {
       const ovenHere = W.some((x) => x.kind === 'oven' && x.at < t.at && x.at >= lo);
       if (ovenHere && ['hob', 'cook', 'other', 'rest'].includes(kind) && /\boven\b/i.test(text.slice(lo, t.at)) && !/\b(?:from|out of) (?:the )?oven|\b(?:let|leave|allow|set aside)\b.*\b(?:rest|cool|stand|sit)\b/i.test(text.slice(lo, t.at))) kind = 'oven';
       if (['hob', 'cook'].includes(kind) && W.some((x) => x.kind === 'oven' && x.at >= t.end && x.at < nextAt && /oven/i.test(x.w)) && !/\b(?:then|and|before|transfer|place|put|return)\b/i.test(text.slice(t.end, W.find((x) => x.kind === 'oven' && x.at >= t.end).at))) kind = 'oven'; // "cook for 20 minutes in the oven"
+      if (['hob', 'cook', 'oven'].includes(kind) && w && w.at < t.at && /^(?:par-?)?(?:cook|boil|simmer)/i.test(w.w) && /\b(?:boiling|simmering) (?:salted )?water\b|\bsaucepan\b/i.test(text.slice(w.at, t.at))) kind = 'hob'; // "when the fish goes in the oven, cook the potatoes in boiling water for 15 minutes"
       if (!kind) { kind = place ?? 'prep'; why.push('the recipe doesn’t say how here: check'); }
       else if (kind === 'cook') { if (place) { kind = place; if (place === 'oven') why.push('taken to be in the oven'); } else if ((hs.some((h) => Math.abs(h.at - t.at) < 60) || temp !== null) && !/\b(?:pan|pot|skillet|wok|heat|water|saucepan)\b/i.test(str)) { kind = 'oven'; if (!hs.length) why.push('taken to be in the oven: check'); } else { kind = 'hob'; } }
       else if (kind === 'hob' && place === 'oven' && /^simmer|^boil|^bubbl|^thicken|^brown|^melt|^soften/i.test(w.w) && !/\b(?:pan|pot|skillet|stove|hob|saucepan|frying)\b/i.test(str)) { kind = 'oven'; why.push('taken to be in the oven still: check'); }

@@ -7,14 +7,14 @@ const FILES = {
   "fonts/inter-latin-wght-normal.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
   "fonts/source-serif-4-latin-opsz-italic.woff2": "96e6393209728ab93c334ae739af8a040cd2006c82e8614d6465a8084db88f89",
   "fonts/source-serif-4-latin-opsz-normal.woff2": "f2ea9c12d2fe9bd3a9589b02ad2c0909da88f30938c91adc838c4f4098f9f9e0",
-  "index.html": "6eb27dc89041fcd9de18c2a052f72d03ba84ee49ca98bc806914969b8d1ddd10",
+  "index.html": "6ba6fef67b070623af195755122bacdf1525465386ace95582d902aa79ee7e3b",
   "offline.js": "bdd7b34049ad84312e0f5d4e0125694c882bbb8fb96d982ac9963148ae5cc279",
   "paste.js": "10365d61951e1e3831b9c6d0c452eb918168e04120c36d4838c7d3b4f2f399b6",
   "src/example.js": "f8d5c6158679af9d71d481c52496c360449c1491a2ab837c518522170861c093",
   "src/live.js": "b611011f078423a0768c20edadefc19c78ebee0dc1ef9b2a5cc6a0e6b222727b",
   "src/menu.js": "328ab1438c092ee5b57b83132cdb27a9767941047beb385cdf3d6c949b82970c",
   "src/plan.js": "31930e915d1dfbe7cd8031fe107587fea6e077d53ffefab1891c3e11e1a7e2c3",
-  "src/recipe.js": "ecc460dc07fef1798ca1b464e9cfc357d00b6dfd2789b05363744c0d6886e485",
+  "src/recipe.js": "d64ed8cba0cdcb23b10923bf435d4d792fa01069973f748b684143325e84aa07",
   "style.css": "83b6fa8c3a42ba37fbaa79cba7b6aaf7b59ee2ccc2e154ca46bec8f691a60f94",
   "worker.js": "24b3473df0d5b407567a5017df7c8725ca818c48fd5f0de5fa5820c85278df5f"
 };

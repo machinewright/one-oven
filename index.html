@@ -61,6 +61,7 @@ Anthropic) · November 2026 · <a href="#how">How it plans</a></p>
     <label class="fld grow">Name of the dish <input id="p-name" type="text" maxlength="60" autocomplete="off"></label>
     <label class="area" for="p-text">The recipe's method (English; just the instructions, not the ingredients)</label>
     <textarea id="p-text" rows="7" maxlength="20000" placeholder="Heat the oven to 200C/180C fan. Boil the potatoes for 5 minutes, drain, …"></textarea>
+    <p class="note">Pasted a recipe here on 30 November 2026? Some fan temperatures were read the wrong way round that day. <a href="#fan-correction">Please check them.</a></p>
     <div class="row2"><label class="fld">If it gives two temperatures, use the one for <select id="p-fan"><option value="">a conventional oven</option><option value="1">a fan (convection) oven</option></select></label></div>
     <div class="buttons"><button type="submit" class="primary">Find the steps</button><button id="p-close" type="button">Close</button></div>
   </form>
@@ -127,6 +128,15 @@ sentence, says what it guessed, lists the times it left out, and adds nothing un
 another AI model's reading as the yardstick. On first sight it found 188 of 197 times, put 177 of those in the right place (oven, hob, hands,
 waiting) and had the right temperature for 42 of 43 oven steps. It has been improved since with what the first 50 of them showed, but some steps will
 still be wrong: check every line against the recipe. A pan coming to the boil takes time that recipes don't give; add it yourself.</p>
+<p id="fan-correction"><strong>Correction, 30 November 2026.</strong> From this morning (about 07:30, Central European time), when pasting was added, until tonight, a temperature
+written with “fan” in front of the second figure, such as “200C (fan 180C, gas mark 6)”, was read the wrong way round: 180 for a conventional oven and 200 for a fan
+oven, without a warning. The order “200C/180C fan” was read correctly, except that some wordings such as “200C (180C for fan ovens)” or “200C (conventional) or 180C (fan)” also gave the wrong one. If you drafted steps from a pasted recipe that day, check their
+temperatures. Menus already saved were not changed.</p>
+<p>It turned up when I tried 47 British recipes the rules had never seen, from a public-sector collection, against the labels of two
+AI models that worked separately (I settled the cases where they differed). On first sight the rules found 117 of 120 times and put 109 of those in the right place, but had the right
+temperature for only 30 of 59 oven steps; every one of the 29 wrong ones was this mistake. After the fix it is 119, 116 and 59, but those figures are from
+recipes the fix was made with. Steps the recipe calls an alternative or a side dish are mostly ticked as if you were doing them
+(6 of 10), so untick what you don't want.</p>
 <h2 id="day">On the day</h2>
 <p><em>Start cooking</em> turns the plan into a running list: what to do now, what's next, what's under way. Tick things off
 as you do them. A tick more than five minutes late is either "as planned, I forgot to tick" or "just now", and only
