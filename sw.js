@@ -7,7 +7,7 @@ const FILES = {
   "fonts/inter-latin-wght-normal.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
   "fonts/source-serif-4-latin-opsz-italic.woff2": "96e6393209728ab93c334ae739af8a040cd2006c82e8614d6465a8084db88f89",
   "fonts/source-serif-4-latin-opsz-normal.woff2": "f2ea9c12d2fe9bd3a9589b02ad2c0909da88f30938c91adc838c4f4098f9f9e0",
-  "index.html": "51d331ba87c307d78edf793a566e6c4e36740553e3bf4d0353a9793844f3bc60",
+  "index.html": "6eb27dc89041fcd9de18c2a052f72d03ba84ee49ca98bc806914969b8d1ddd10",
   "offline.js": "bdd7b34049ad84312e0f5d4e0125694c882bbb8fb96d982ac9963148ae5cc279",
   "paste.js": "10365d61951e1e3831b9c6d0c452eb918168e04120c36d4838c7d3b4f2f399b6",
   "src/example.js": "f8d5c6158679af9d71d481c52496c360449c1491a2ab837c518522170861c093",

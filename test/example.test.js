@@ -147,3 +147,31 @@ test('US Thanksgiving in F: turkey stays at 325F, oven goes up to 350F only once
   const rolls = r.best.chosen[3].steps[0];
   assert.equal(at(rolls.to), '16:00');
 });
+
+// Held out: Jamie Oliver's Christmas Day Masterplan (2pm), read 2026-11-30, with the recipes it links (180C throughout):
+// https://jamieoliver.com/inspiration/jamies-christmas-masterplan/ turkey in 9.20, foil off 11.15, out at 12 ("rest for up
+// to 2 hours"); potatoes in 12.15, stuffing 1.10, pigs in blankets 1.20. Recipes: potatoes 60 + 20-25 min, stuffing 45-50,
+// pigs 30 and a few minutes on the hob. Shelves, hold times, carving, and hands-on and hob minutes are mine; the turkey's
+// 105 + 45 min are read off the plan's clock (9.20-11.15 and then to 12, with my 10 min for the foil). Written and run once before this test existed.
+const jamie = (rest) => ({
+  serve: '14:00', from: '08:30', unit: 'C', ovens: [{ shelves: 3 }], rings: 4, cooks: 1,
+  dishes: [
+    { name: 'Turkey', hold: 0, steps: [{ kind: 'oven', min: 105, temp: 180, shelves: 2 }, { kind: 'prep', min: 10 },
+      { kind: 'oven', min: 45, temp: 180, shelves: 2 }, { kind: 'rest', ...rest }, { kind: 'prep', min: 10 }] },
+    { name: 'Potatoes', hold: 15, steps: [{ kind: 'oven', min: 60, temp: 180 }, { kind: 'prep', min: 5 }, { kind: 'oven', min: 20, max: 25, temp: 180 }] },
+    { name: 'Stuffing', hold: 15, steps: [{ kind: 'oven', min: 45, max: 50, temp: 180 }] },
+    { name: 'Pigs', hold: 15, steps: [{ kind: 'oven', min: 30, temp: 180 }, { kind: 'hob', min: 5, hands: true }] },
+    { name: 'Gravy', hold: 30, steps: [{ kind: 'hob', min: 15, hands: true }] },
+  ],
+});
+test("Jamie Oliver's plan fits without compromise; a flexible rest keeps no slack, a higher minimum does", () => {
+  const out = (rest) => {
+    const r = solve(toProblem(jamie(rest)), { nodeLimit: 60000 });
+    assert.ok(r.ok && r.proven); assert.deepEqual(verify(r), []);
+    assert.ok(r.best.chosen.every((c) => !c.dropped && c.widen.every((w) => !w) && c.h <= 6));
+    const t = r.best.chosen[0].steps[3]; return { before: (r.P.S - t.from) * 5, len: (t.to - t.from) * 5 };
+  };
+  assert.ok(out({ min: 30, max: 120 }).len < 60);
+  assert.ok(out({ min: 90, max: 120 }).len >= 90);
+  assert.ok(out({ min: 120 }).before >= 120); // out by 12, as published
+});
