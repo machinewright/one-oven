@@ -1,5 +1,6 @@
 // UI for the dinner planner. State is a "menu" (see src/example.js); the planner runs in worker.js.
 import { EXAMPLE, toProblem } from './src/example.js';
+import { clean } from './src/menu.js';
 import { makeCook } from './cook.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -15,7 +16,7 @@ function fromHash() {
   if (!m) return null;
   try {
     const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
-    return JSON.parse(decodeURIComponent(escape(b)));
+    return clean(JSON.parse(decodeURIComponent(escape(b))));
   } catch { return null; }
 }
 function toHash(menu) {
@@ -23,14 +24,50 @@ function toHash(menu) {
   return '#m=' + b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function strip(menu) { const m = clone(menu); delete m.source; return m; }
-function valid(m) { return m && Array.isArray(m.dishes) && typeof m.serve === 'string' && Array.isArray(m.ovens); }
+const same = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+const raw = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const read = (key) => { try { return clean(JSON.parse(raw(key))); } catch { return null; } };
 
-let menu = (() => {
-  const h = fromHash(); if (valid(h)) return h;
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (valid(s)) return s; } catch { /* ignore */ }
-  return clone(EXAMPLE);
-})();
-const save = () => { try { localStorage.setItem(STORE, JSON.stringify(menu)); } catch { /* private mode */ } };
+// A menu opened from a link is only looked at until it's changed or cooked from. Then it becomes this browser's menu, and
+// the one that was here is set aside (OTHERS, newest first) with a way back to it.
+const OTHERS = 'oven-plan-others-v1';
+let linked = fromHash(); // set while the menu shown is one from a link, not yet taken over
+let menu = linked ?? read(STORE) ?? clone(EXAMPLE);
+let lastRaw = raw(STORE);
+const others = () => { try { const a = JSON.parse(localStorage.getItem(OTHERS)); return Array.isArray(a) ? a.map(clean).filter(Boolean) : []; } catch { return []; } };
+const setOthers = (a) => { try { if (a.length) localStorage.setItem(OTHERS, JSON.stringify(a)); else localStorage.removeItem(OTHERS); } catch { /* private mode */ } };
+function setAside(m) {
+  if (!m || !m.dishes.length || same(m, EXAMPLE)) return;
+  setOthers([m, ...others().filter((x) => !same(x, m))].slice(0, 6));
+}
+function save() {
+  if (linked) { const own = read(STORE); if (own && !same(own, linked)) setAside(own); linked = null; }
+  if (location.hash) history.replaceState(null, '', location.href.split('#')[0]); // the address would bring back the menu as it was
+  try { lastRaw = JSON.stringify(menu); localStorage.setItem(STORE, lastRaw); } catch { /* private mode */ }
+  renderOthers();
+}
+const listNames = (m) => { const n = m.dishes.map((d) => d.name); return n.length > 3 ? `${n.slice(0, 3).join(', ')} and ${n.length - 3} more` : n.join(', '); };
+function renderOthers() {
+  const own = linked ? read(STORE) : null;
+  const back = own && own.dishes.length && !same(own, linked) ? own : others()[0];
+  const el = $('#others');
+  el.hidden = !(linked || back);
+  const name = back ? esc(listNames(back)) : '', go = '<button type="button" class="link" id="ownback">Switch to it</button>';
+  el.innerHTML = linked
+    ? `This menu came from a link. ${back ? `Yours is still here: ${name}. ${go}` : ''}`
+    : back ? `Another menu is kept in this browser: ${name}. ${go} · <button type="button" class="link" id="ownforget">Delete it</button>` : '';
+}
+function switchMenu() {
+  const own = linked ? read(STORE) : null;
+  if (own && own.dishes.length && !same(own, linked)) { linked = null; menu = own; } // the link's menu was only looked at: nothing to keep
+  else {
+    const [next, ...rest] = others(); if (!next) return;
+    setOthers(rest.filter((x) => !same(x, menu)).concat(!linked && menu.dishes.length && !same(menu, EXAMPLE) ? [menu] : [])); // the one left goes to the end of the queue
+    linked = null; menu = next;
+  }
+  openDishes.clear(); renderSettings(); renderDishes(); changed(0);
+  ($('#ownback') || $('#dishes summary') || $('#adddish')).focus();
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Units and clock
@@ -99,8 +136,8 @@ function stepHTML(s, k, last) {
   return `<li class="step" data-k="${k}">
     <div class="srow">
       <select class="f-kind" aria-label="Where">${KINDS.map(([v, l]) => `<option value="${v}"${v === kind ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <span class="fld"><input id="${mId}" class="f-min" type="number" min="5" max="900" step="5" inputmode="numeric" value="${s.min}" aria-label="Minutes"></span>
-      <span class="fld"><label for="${xId}">to</label><input id="${xId}" class="f-max" type="number" min="5" max="900" step="5" inputmode="numeric" value="${s.max ?? ''}" placeholder="max" title="Optional: if this step can take longer (a turkey can rest 30 to 90 minutes), the longest it can take"><span class="unit">min</span></span>
+      <span class="fld"><input id="${mId}" class="f-min" type="number" min="5" max="900" step="5" inputmode="numeric" value="${esc(s.min)}" aria-label="Minutes"></span>
+      <span class="fld"><label for="${xId}">to</label><input id="${xId}" class="f-max" type="number" min="5" max="900" step="5" inputmode="numeric" value="${esc(s.max ?? '')}" placeholder="max" title="Optional: if this step can take longer (a turkey can rest 30 to 90 minutes), the longest it can take"><span class="unit">min</span></span>
       ${kind === 'oven' ? `<span class="fld"><label for="${tId}">at</label><input id="${tId}" class="f-temp" type="number" min="50" max="550" step="5" inputmode="numeric" value="${toInputT(Array.isArray(s.temp) ? s.temp[0] : s.temp ?? 180)}"><span class="unit">°${F() ? 'F' : 'C'}</span></span>
         <select class="f-shelves" aria-label="Shelves it takes">${[1, 2, 3].map((n) => `<option value="${n}"${(s.shelves ?? 1) === n ? ' selected' : ''}>${n} shelf${n > 1 ? 's' : ''}</option>`).join('').replace(/shelfs/g, 'shelves')}</select>` : ''}
       ${kind === 'hob' ? `<label class="chk"><input class="f-hands" type="checkbox"${s.hands ? ' checked' : ''}> needs you</label>` : ''}
@@ -231,9 +268,10 @@ function bindDishes() {
     delete menu.source; renderDishes(); changed(0);
     const inp = $('#dishes .dish:last-child .f-name'); inp.focus(); inp.select();
   });
-  $('#example').addEventListener('click', () => { menu = clone(EXAMPLE); openDishes.clear(); renderSettings(); renderDishes(); changed(0); });
+  $('#example').addEventListener('click', () => { if (!linked) setAside(menu); menu = clone(EXAMPLE); openDishes.clear(); renderSettings(); renderDishes(); changed(0); });
   $('#empty').addEventListener('click', () => {
-    if (!confirm('Remove every dish and start an empty menu?')) return;
+    if (!confirm('Remove every dish and start an empty menu?' + (!linked && raw(STORE) === lastRaw && lastRaw !== null && menu.dishes.length && !same(menu, EXAMPLE) ? ' This one is kept in this browser, and you can switch back to it.' : ''))) return;
+    if (!linked) setAside(clone(menu));
     menu.dishes = []; openDishes.clear(); delete menu.source; renderDishes(); changed(0);
   });
   $('#share').addEventListener('click', async () => {
@@ -480,5 +518,22 @@ const live = makeCook({
   clock, events, compromises, renderChart, ovenName,
   current: () => (lastR ? { menu: clone(menu), plan: lastR, problem: toProblem(menu) } : null),
   stopped: (m) => { menu = m; save(); renderSettings(); renderDishes(); run(); },
+  taken: () => save(), // cooking from a menu makes it this browser's menu
 });
+$('#others').addEventListener('click', (e) => {
+  if (e.target.id === 'ownback') switchMenu();
+  else if (e.target.id === 'ownforget') { const o = others(); if (o.length && confirm(`Delete the other menu (${listNames(o[0])})?`)) { setOthers(o.slice(1)); renderOthers(); ($('#ownback') || $('#serve')).focus(); } }
+});
+// The same page open twice: show what the other one saved, so that neither undoes the other's changes.
+function sync() {
+  if (live.sync() || linked || raw(STORE) === lastRaw) { if (!linked) renderOthers(); return; }
+  lastRaw = raw(STORE);
+  const m = read(STORE); if (!m || live.active()) return;
+  menu = m; renderSettings(); renderDishes(); renderOthers(); run();
+}
+addEventListener('storage', sync);
+addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+addEventListener('hashchange', () => { if (fromHash() && !live.active()) location.reload(); }); // a link pasted into the open page
+renderOthers();
 renderSettings(); bindSettings(); renderDishes(); bindDishes(); if (!live.resume()) run();

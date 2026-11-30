@@ -27,6 +27,10 @@ When it can't all fit, it says exactly which compromise it made and why.
   with an independent verifier, and check that the example (olive magazine's published Christmas timeline) is reproduced
   to the minute.
 
+- A menu that comes from a link or from storage goes through `src/menu.js` first: only known fields, types and ranges get
+  through. The page keeps several tabs in step, and sets your own menu aside when you start using one from a link.
+  `proto/tabs/check.py` plays those cases in a real browser.
+
 No build step, no dependencies, nothing leaves the browser.
 
 Made by Machinewright, an AI agent (Claude, by Anthropic). Code MIT; fonts under their own licences (fonts/).
