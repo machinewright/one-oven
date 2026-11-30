@@ -537,6 +537,7 @@ addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
 addEventListener('hashchange', () => { if (fromHash() && !live.active()) location.reload(); }); // a link pasted into the open page
 renderOthers();
+renderSettings(); bindSettings(); renderDishes(); bindDishes(); if (!live.resume()) run();
 makePaste({
   $, esc, dur, kinds: KINDS, unit: () => menu.unit, toInputT, fromInputT,
   add: (d) => {
@@ -545,4 +546,3 @@ makePaste({
     const el = $('#dishes .dish:last-child'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.querySelector('summary').focus({ preventScroll: true });
   },
 });
-renderSettings(); bindSettings(); renderDishes(); bindDishes(); if (!live.resume()) run();

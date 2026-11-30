@@ -23,7 +23,7 @@ export function makePaste({ $, esc, dur, kinds, unit, toInputT, fromInputT, add 
         <select class="pf-kind" aria-label="Step ${k}: where">${kinds.map(([v, l]) => `<option value="${v}"${v === r.kind ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <span class="fld"><input class="pf-min" type="number" min="1" max="900" inputmode="numeric" value="${r.min ?? ''}" aria-label="Step ${k}: minutes"></span>
         <span class="fld">to <input class="pf-max" type="number" min="1" max="900" inputmode="numeric" value="${r.max ?? ''}" placeholder="max" aria-label="Step ${k}: at most, minutes"> min</span>
-        <span class="fld pf-at"${r.kind === 'oven' ? '' : ' hidden'}>at <input class="pf-temp" type="number" min="50" max="550" inputmode="numeric" value="${r.temp === null || r.temp === undefined ? '' : toInputT(r.temp)}" aria-label="Step ${k}: temperature"> °${unit()}</span>
+        <span class="fld pf-at"${r.kind === 'oven' ? '' : ' hidden'}>at <input class="pf-temp" type="number" min="50" max="550" inputmode="numeric" value="${r.temp === null || r.temp === undefined ? '' : toInputT(r.temp)}" aria-label="Step ${k}: temperature"> °<span class="pf-unit">${unit()}</span></span>
         <label class="chk pf-hw"${r.kind === 'hob' ? '' : ' hidden'}><input class="pf-hands" type="checkbox"${r.hands ? ' checked' : ''}> needs you</label>
       </div>
       <p class="pq">${r.parts.map((p) => `“${quote(p)}”`).join('<br>')}</p>
@@ -61,6 +61,13 @@ export function makePaste({ $, esc, dur, kinds, unit, toInputT, fromInputT, add 
     $('#p-found').focus({ preventScroll: true }); $('#p-found').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 
+  $('#unit').addEventListener('change', () => { // after app.js has changed it: show the same temperatures in the new unit
+    for (const li of out.querySelectorAll('.prow')) {
+      const r = rows[+li.dataset.i];
+      li.querySelector('.pf-temp').value = r.temp > 0 ? toInputT(r.temp) : '';
+      li.querySelector('.pf-unit').textContent = unit();
+    }
+  });
   const read = (e) => {
     const li = e.target.closest('.prow'); if (!li) return;
     const r = rows[+li.dataset.i], v = (c) => li.querySelector(c), n = (c) => { const x = Number(v(c).value); return x > 0 ? x : null; };
