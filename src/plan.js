@@ -48,7 +48,7 @@ export function normalise(problem) {
     return { index: di, name: d.name ?? `Dish ${di + 1}`, serve, hold: Math.min(serve, slots(d.hold ?? 0)), steps, weight: d.weight ?? 1,
       holdWeight: d.holdWeight ?? 1,
       off: !!d.off, extraHold: soft ? slots(45) : 0, widen: soft && d.exact !== true ? [0, 10, 20] : [0],
-      canDrop: soft && !(d.progress && d.progress.length), progress: d.progress && d.progress.length ? d.progress : null };
+      canDrop: soft, progress: d.progress && d.progress.length ? d.progress : null };
   });
   const end = Math.max(S, ...dishes.map((d) => d.serve)) + 1;
   const P = { S, end, ovens, rings: p.rings ?? 4, cooks: p.cooks ?? 1, dishes, wChange: p.wChange ?? 3, now: p.live ? p.live.now : 0, hist: p.live ? p.live.hist : null };

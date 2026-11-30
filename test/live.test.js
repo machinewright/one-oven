@@ -2,7 +2,7 @@
 // generator. A dinner is simulated with random delays, replanned part-way, followed, delayed and replanned again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve } from '../src/plan.js';
+import { solve, bruteForce } from '../src/plan.js';
 import { progress, history, liveProblem, replan } from '../src/live.js';
 import { EXAMPLE, toProblem } from '../src/example.js';
 
@@ -166,4 +166,84 @@ test('the example: turkey needs 30 more minutes', () => {
   assert.equal(t.steps[3].to, now + 6);
   assert.deepEqual(check(ses, now, 6, best.r, liveProblem(ses, now, 6)), []);
   console.log(best.total, best.r.best.chosen.map((o, i) => [best.r.active[i].name, o.dropped ? 'dropped' : o.steps.map((s) => `${s.from}-${s.to}`).join(' ')]), r.best.sched, best.r.best.sched);
+});
+
+// ---- one rule at a time
+const M = (dishes, x = {}) => ({ serve: '15:00', from: '12:00', unit: 'C', ovens: [{ shelves: 2 }], rings: 1, cooks: 1, dishes, ...x });
+const oven = (min, temp, x = {}) => ({ kind: 'oven', min, temp, shelves: 1, ...x });
+const at = (ses, now, s = 0, n = 50000) => solve(liveProblem(ses, now, s), { nodeLimit: n });
+
+test('a dish that has been in one oven goes back into that one', () => {
+  const { ses } = start(M([{ name: 'A', hold: 0, steps: [oven(30, 180, { wait: 30 }), { kind: 'prep', min: 10, wait: 30 }, oven(30, 180)] },
+    { name: 'B', hold: 120, oven: 0, steps: [oven(60, 220, { shelves: 2 })] }], { ovens: [{ shelves: 2 }, { shelves: 2 }] }));
+  // pretend A was done first in oven 0, and oven 1 is hot and empty
+  const pi = ses.plan.dishes.findIndex((d) => d.index === 0);
+  ses.plan.chosen[pi].steps[0].oven = 0;
+  ses.temps = [{ oven: 0, slot: 2, temp: 180 }, { oven: 1, slot: 2, temp: 180 }];
+  ses.ticks = { 's:0:0': 6, 'e:0:0': 12, 's:0:1': 12, 'e:0:1': 14 };
+  const { best } = replan(ses, 15, (s) => at(ses, 15, s));
+  const st = best.r.best.chosen[best.r.active.findIndex((d) => d.index === 0)].steps;
+  assert.equal(st[2].oven, 0);
+});
+
+test('a cake already in an oven at the wrong temperature still has a plan', () => {
+  const { ses } = start(M([{ name: 'Cake', exact: true, hold: 0, steps: [oven(40, 160)] }, { name: 'Pie', exact: true, hold: 30, steps: [oven(30, 220)] }]));
+  ses.ticks = { 's:0:0': 20, 's:1:0': 21 }; ses.temps = [{ oven: 0, slot: 10, temp: 220 }];
+  assert.ok(replan(ses, 22, (s) => at(ses, 22, s)).best, 'both stay in, whatever the dial says');
+});
+
+test('more in the kitchen at once than it holds: it carries on, nothing is added', () => {
+  const { ses } = start(M([{ name: 'A', hold: 30, steps: [{ kind: 'hob', min: 30 }] }, { name: 'B', hold: 30, steps: [{ kind: 'hob', min: 30 }] }, { name: 'C', hold: 30, steps: [{ kind: 'hob', min: 10 }] }]));
+  ses.ticks = { 's:0:0': 20, 's:1:0': 21 };
+  const { best } = replan(ses, 22, (s) => at(ses, 22, s));
+  assert.ok(best);
+  const c = best.r.best.chosen[2];
+  assert.ok(c.dropped || c.steps[0].from >= 26, 'C waits for a ring');
+});
+
+test('time spent at the wrong temperature is not charged twice', () => {
+  // the oven was off (or never ticked on) for part of A's time; that is the same whatever happens next, so
+  // it must not change which plan wins: compared with trying every shift and every option by brute force
+  const { ses } = start(M([{ name: 'A', hold: 0, steps: [oven(60, 200)] }, { name: 'B', hold: 10, steps: [oven(30, 190)] }]));
+  ses.ticks = { 's:0:0': 10 }; ses.temps = [{ oven: 0, slot: 18, temp: 200 }];
+  const p = liveProblem(ses, 20, 0), r = solve(p);
+  assert.ok(Math.abs(r.best.cost - bruteForce(p)) < 1e-9, `${r.best.cost} vs ${bruteForce(p)}`);
+  assert.ok(r.best.cost < 60, 'the cold start costs nothing now: it is the same in every plan');
+});
+
+test('food still in the oven after its time is up is still in the oven now', () => {
+  const { ses } = start(M([{ name: 'A', hold: 60, steps: [oven(30, 200)] }]));
+  ses.ticks = { 's:0:0': 10 }; ses.temps = [{ oven: 0, slot: 5, temp: 200 }];
+  assert.equal(progress(ses, 0, 25)[0].to, 25);
+  assert.equal(progress(ses, 0, 25)[0].ended, false);
+  assert.equal(progress(ses, 0, 12)[0].to, 16);
+});
+
+test('made ahead: a later dinner does not move its own deadline', () => {
+  const { ses } = start(M([{ name: 'Cake', readyBy: '14:00', hold: 0, steps: [oven(30, 180)] }, { name: 'B', hold: 0, steps: [oven(30, 180)] }]));
+  const r = at(ses, 3, 12);
+  assert.ok(r.best.chosen[0].d <= 24, 'ready by 14:00');
+});
+
+test('the balance: cheapest of all serving times, each 5 minutes late costing 3', () => {
+  let later = 0;
+  for (let i = 0; i < 40; i++) {
+    const { ses, r } = start(randomMenu(), { nodeLimit: 3000 });
+    if (!r.ok) continue;
+    const now = 12 + Math.floor(rnd() * 20);
+    follow(ses, 0, now, () => Math.floor(rnd() * 8));
+    const all = Array.from({ length: 37 }, (_, s) => at(ses, now, s, 600)).map((x, s) => (x.ok ? x.best.cost + 3 * s : Infinity));
+    const { best } = replan(ses, now, (s) => at(ses, now, s, 600));
+    assert.ok(Math.abs(best.total - Math.min(...all)) < 1e-9, `${best.total} vs ${Math.min(...all)}`);
+    if (best.shift) later++;
+  }
+  assert.ok(later > 5);
+});
+
+test('lateness that has already happened does not use up the pauses the recipe allows later', () => {
+  const { ses } = start(M([{ name: 'A', hold: 0, steps: [{ kind: 'prep', min: 10 }, { kind: 'rest', min: 20 }] }]));
+  ses.ticks = { 's:0:0': 10 };
+  const { best } = replan(ses, 20, (s) => at(ses, 20, s));
+  assert.equal(best.r.best.chosen[0].steps[0].to, 12);
+  assert.ok(best.r.best.chosen[0].steps[1].from >= 20);
 });

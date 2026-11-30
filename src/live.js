@@ -74,10 +74,7 @@ export function liveProblem(ses, now, shift) {
     const made = !!ses.menu.dishes[i].readyBy;
     if (made) d.serveAt -= shift * SLOT;
     const pr = progress(ses, i, now);
-    if (pr.length) {
-      d.progress = pr.map(({ from, to, oven, ended }) => ({ from, to, oven, ended }));
-      d.off = false;
-    }
+    if (pr.length) d.progress = pr.map(({ from, to, oven, ended }) => ({ from, to, oven, ended }));
     if (made && !d.off) { // made ahead, but its time has passed or can't be met any more: it just has to be done for dinner
       const S = Math.floor(p.startBefore / SLOT), by = S + Math.floor(d.serveAt / SLOT);
       const all = ses.menu.dishes[i].steps.map((s) => slots(s.min));
