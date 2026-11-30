@@ -223,6 +223,8 @@ export function makeCook(app) {
   };
   function draw() {
     if (!ses) return;
+    // said through a region that outlives the redraws: the line itself is rebuilt every minute
+    if ($('#announcemsg').textContent !== msg) $('#announcemsg').textContent = msg;
     const evs = events(), now = nowSlot(), due = evs.filter((e) => isDue(e) && !isEcho(e, evs)), late = due.filter((e) => lateMin(e) > GRACE);
     const todo = evs.filter((e) => !info(e) && !isDone(e) && e.t > now && !isEcho(e, evs));
     const nextT = todo.length ? todo[0].t : null, next = todo.filter((e) => e.t === nextT);
@@ -231,7 +233,7 @@ export function makeCook(app) {
     let h = `<div class="clockbar"><h2 id="h-live" tabindex="-1">${ses.practice ? 'Practice clock' : 'Now'} <span class="big">${hhmm(realNow())}</span></h2>
       <p>Dinner at <strong>${serveText(ses.shift)}</strong>${ses.shift ? ` <span class="note">(was ${serveText(0)})</span>` : ''}${toServe > 0 ? `, in ${dur(toServe)}` : ''}</p></div>`;
     if (ses.practice) h += `<div class="buttons practice"><button type="button" data-a="fwd" data-n="5">+5 min</button><button type="button" data-a="fwd" data-n="15">+15 min</button>${nextT !== null ? `<button type="button" data-a="fwdnext">Skip to ${app.clock(nextT)}</button>` : ''}</div>`;
-    h += `<p class="livemsg" role="status">${esc(msg)}${undo && msg && !waiting ? ' <button type="button" class="link" data-a="undo">Undo</button>' : ''}</p>`;
+    h += `<p class="livemsg">${esc(msg)}${undo && msg && !waiting ? ' <button type="button" class="link" data-a="undo">Undo</button>' : ''}</p>`;
     if (waiting) h += `<div class="cookbox"><p><strong>Working out the rest of dinner…</strong></p></div>`;
     if (offer) h += offerHTML();
     if (ses.stale && !offer && !waiting) h += '<div class="cookbox"><p><strong>What you told me isn’t in the plan yet.</strong> The times below are the old ones.</p><div class="buttons"><button type="button" class="primary" data-a="behind">Replan the rest from now</button></div></div>';
