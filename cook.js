@@ -290,9 +290,14 @@ export function makeCook(app) {
   }
 
   // ---- input
+  const missed = () => { // something changed in another tab before this tap: it may no longer mean what it meant
+    if (!sync()) return false;
+    if (ses) { msg = 'Updated from this page in another tab. Your last tap wasn\u2019t recorded: please do it again.'; lastHTML = ''; draw(); }
+    return true;
+  };
   const onChange = (e) => {
     const t = e.target;
-    if (!ses || !t.matches('input[type=checkbox]') || sync()) return;
+    if (!ses || !t.matches('input[type=checkbox]') || missed()) return;
     if (t.dataset.a === 'sound') { ses.sound = t.checked; if (t.checked) { soundOn(); beep(); } save(); return; }
     if (!t.dataset.k) return;
     lastHTML = '';
@@ -302,7 +307,7 @@ export function makeCook(app) {
   box.addEventListener('change', onChange);
   $('#steplist').addEventListener('change', onChange);
   box.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-a]'); if (!b || !ses || sync()) return;
+    const b = e.target.closest('button[data-a]'); if (!b || !ses || missed()) return;
     const a = b.dataset.a;
     lastHTML = '';
     if (a === 'stop') { if (confirm('Stop cooking along? Your ticks and the replanned times are cleared; the menu stays.')) stop(); }
