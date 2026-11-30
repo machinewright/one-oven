@@ -55,6 +55,8 @@ Anthropic) · November 2026 · <a href="#how">How it plans</a></p>
   </div>
 </section>
 
+<section id="live" class="live no-print" aria-labelledby="h-live" hidden></section>
+
 <section class="plan" aria-labelledby="h-plan">
   <h2 id="h-plan">Your plan <span id="status" class="note"></span></h2>
   <p id="announce" class="sr-only" aria-live="polite"></p>
@@ -67,10 +69,14 @@ Anthropic) · November 2026 · <a href="#how">How it plans</a></p>
   <h3 class="listhead">Step by step</h3>
   <ol id="steplist" class="steplist"></ol>
   <div class="buttons no-print">
-    <button id="print" type="button" class="primary">Print the plan</button>
+    <button id="cook" type="button" class="primary" disabled>Start cooking</button>
+    <button id="print" type="button">Print the plan</button>
     <button id="share" type="button">Copy a link to this menu</button>
     <span id="sharemsg" class="note" aria-live="polite"></span>
   </div>
+  <div id="cookstart" class="cookbox no-print" hidden></div>
+  <p class="note no-print cookhint">On the day, press <em>Start cooking</em> and tick things off as you go. If you fall behind, or the
+  turkey needs longer, it plans the rest again from what's really in the oven.</p>
   <p class="note no-print">Your menu stays in this browser. Nothing is sent anywhere.</p>
 </section>
 
@@ -95,6 +101,20 @@ lists every compromise at the top, so you can decide whether to accept it or cha
 If one dish matters more to you than the rest, mark it <em>matters most</em>: its waiting and its compromises then count
 four times as much, so the others give way first (in the worst case another dish is left out, and the plan lists that
 too). A marked dish can still need a compromise when sparing it would cost the others even more.</p>
+<h2 id="day">On the day</h2>
+<p><em>Start cooking</em> turns the plan into a running list: what to do now, what's next, what's under way. Tick things off
+as you do them. A tick more than five minutes late is either "as planned, I forgot to tick" or "just now", and only
+"just now" changes anything. You can also say that something needs longer, that you haven't got round to what's due, or that
+dinner should be at another time.</p>
+<p>Then it plans the rest again, from what has really happened. Whatever is in the oven stays there for its full time, and
+the oven's temperature up to now is taken as you ticked it. It tries every serving time from the one
+you last settled on to three hours after that (an earlier one only if you ask for it), and shows you up to three to choose from: keeping the time if that's still possible, the best balance
+between a later dinner and gentler compromises, and the best plan that leaves the fewest dishes out. Five more minutes for
+everyone counts three times as much as one dish standing ready five minutes longer within what you allowed. Dishes
+you've started get more freedom than in a fresh plan, since they can't be un-started: pauses may be longer than the
+recipe says and the finished dish may stand longer than you allowed, and the plan lists both. For a big menu the search is
+cut short so you get an answer in seconds, so a slightly better plan may exist. A dish you've started is assumed to be
+fine standing, or waiting between steps, for as long as the plan says; you have to judge whether it is.</p>
 <p>What it doesn't know: whether a particular dish copes with a hotter oven, how full your oven really is, or
 whether your turkey is cooked. Check meat with a thermometer: the UK Food Standards Agency says poultry is done when
 it's steaming hot all the way through, there's no pink meat left and the juices run clear (<a

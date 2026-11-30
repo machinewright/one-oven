@@ -48,10 +48,39 @@ export function normalise(problem) {
     return { index: di, name: d.name ?? `Dish ${di + 1}`, serve, hold: Math.min(serve, slots(d.hold ?? 0)), steps, weight: d.weight ?? 1,
       holdWeight: d.holdWeight ?? 1,
       off: !!d.off, extraHold: soft ? slots(45) : 0, widen: soft && d.exact !== true ? [0, 10, 20] : [0],
-      canDrop: soft };
+      canDrop: soft, progress: d.progress && d.progress.length ? d.progress : null };
   });
   const end = Math.max(S, ...dishes.map((d) => d.serve)) + 1;
-  return { S, end, ovens, rings: p.rings ?? 4, cooks: p.cooks ?? 1, dishes, wChange: p.wChange ?? 3 };
+  const P = { S, end, ovens, rings: p.rings ?? 4, cooks: p.cooks ?? 1, dishes, wChange: p.wChange ?? 3, now: p.live ? p.live.now : 0, hist: p.live ? p.live.hist : null, onAt: p.live ? p.live.onAt : null };
+  if (p.live) clipRunning(P);
+  return P;
+}
+
+// Cooking has started (src/live.js): p.live = { now, hist } with hist[oven] = [{ from, to, temp }], what each oven was
+// really set to before `now` (gaps: off), and dish.progress = [{ from, to, oven, ended }] for the steps already started.
+// A step in progress keeps running whatever the limits say, so in each slot it's charged only what the steps in progress
+// before it leave over (d.running[resource] = [{ from, to, n }]).
+function clipRunning(P) {
+  const cap = { hob: P.rings, hands: P.cooks }, used = {};
+  P.ovens.forEach((o, i) => { cap['o' + i] = o.shelves; });
+  for (const d of P.dishes) {
+    const k = d.progress ? d.progress.length - 1 : -1;
+    if (k < 0 || d.progress[k].ended) continue;
+    const s = d.steps[k], pr = d.progress[k], end = Math.max(pr.to, pr.from + s.maxLen);
+    d.running = {};
+    const take = (r, n) => {
+      const u = (used[r] ??= []), segs = [];
+      for (let t = P.now; t < end; t++) {
+        const m = Math.min(n, cap[r] - (u[t] ?? 0)), last = segs[segs.length - 1];
+        if (t < pr.to) u[t] = (u[t] ?? 0) + m;
+        if (last && last.n === m) last.to = t + 1; else segs.push({ from: t, to: t + 1, n: m });
+      }
+      d.running[r] = segs;
+    };
+    if (s.hands) take('hands', 1);
+    if (s.kind === 'oven') take('o' + pr.oven, s.shelves);
+    if (s.kind === 'hob') take('hob', s.rings);
+  }
 }
 
 // Prices of compromises (in the same units as "one dish waits 5 more minutes" = 1).
@@ -84,6 +113,7 @@ function spread(lo, hi, info) {
 }
 
 export function dishOptions(P, dish) {
+  if (dish.progress) return runningOptions(P, dish);
   const out = [];
   const nSteps = dish.steps.length;
   const ovenSteps = dish.steps.map((s, i) => (s.kind === 'oven' ? i : -1)).filter((i) => i >= 0);
@@ -122,7 +152,7 @@ export function dishOptions(P, dish) {
       times[i] = { from: t - lens[i], to: t };
       t -= lens[i];
     }
-    if (times.length && times[0].from < 0) return;
+    if (times.length && times[0].from < P.now) return;
     const sumWait = waits.reduce((a, b) => a + b, 0);
     const base = holdCost(dish, h) + 0.5 * sumWait * dish.weight;
     const combos = cartesian(ovenChoices);
@@ -171,6 +201,84 @@ function cartesian(lists) {
   return acc;
 }
 
+// Options for a dish that has been started: the steps behind it stay as they happened, the one in progress ends no
+// earlier than progress says, and the rest follow. Unlike in a fresh plan, a pause may overrun what the recipe allows and the
+// finished dish may wait longer than allowed, at a price: what's already cooking can't be un-started.
+const MAX_OVERRUN = 18; // slots, all pauses of one dish together
+const MAX_RUNNING_OPTIONS = 12000;
+export const ANY_TEMP = 99; // "widen" value: a step in progress stays in at whatever the oven is at
+function runningOptions(P, dish) {
+  const out = [], info = { sampled: false, truncated: false }, n = dish.steps.length, done = dish.progress.length;
+  const cur = done - 1, last = dish.progress[cur];
+  const fixedOven = dish.progress.find((x) => x.oven >= 0)?.oven;
+  const lens = dish.steps.map((s) => (s.maxLen === s.len ? [s.len] : spread(s.len, s.maxLen, info)));
+  const restLen = dish.steps.map((_, k) => dish.steps.slice(k).reduce((a, x) => a + x.len, 0));
+  let combos = null;
+  // over: overrun still to spend in the remaining pauses (exactly), so small overruns are enumerated first
+  const rec = (k, times, sumWait, over, spent) => {
+    if (out.length >= MAX_RUNNING_OPTIONS) { info.truncated = true; return; }
+    if (k === n) { if (over === 0) place(times, sumWait, spent); return; }
+    const prevEnd = times[k - 1].to, allow = dish.steps[k - 1].wait;
+    if (Math.max(prevEnd, P.now) + restLen[k] > dish.serve) return;
+    const w0 = Math.max(0, P.now - prevEnd); // lateness that has already happened is not a choice and spends no allowance
+    const forced = Math.max(0, w0 - allow);
+    for (let w = w0; w <= Math.max(allow, w0) + over; w++) {
+      const extra = Math.max(0, w - Math.max(allow, w0));
+      for (const l of lens[k]) rec(k + 1, [...times, { from: prevEnd + w, to: prevEnd + w + l }], sumWait + w, over - extra, spent + extra + forced);
+    }
+  };
+  const head = dish.progress.map(({ from, to }) => ({ from, to }));
+  const ends = [last.to];
+  if (!last.ended) for (let e = last.to + 1; e <= last.from + dish.steps[cur].maxLen; e++) ends.push(e);
+  for (let B = 0; B <= (done < n ? MAX_OVERRUN : 0) && !info.truncated; B++)
+    for (const e of ends) rec(done, [...head.slice(0, cur), { from: head[cur].from, to: e }], pastWait(head), B, 0);
+  function pastWait(h) { let w = 0; for (let i = 1; i < h.length; i++) w += h[i].from - h[i - 1].to; return Math.max(0, w); }
+  function place(times, sumWait, spent) {
+    const d = times[n - 1].to, finished = done === n && last.ended;
+    if (d > dish.serve && !finished) return;
+    const h = Math.max(0, dish.serve - d);
+    const base = holdCost(dish, h) + dish.weight * (0.5 * sumWait + PRICE.extraWait * spent);
+    const pending = dish.steps.map((s, i) => (s.kind === 'oven' && (i > cur || (i === cur && !last.ended)) ? i : -1)).filter((i) => i >= 0);
+    const needOven = dish.steps.some((s) => s.kind === 'oven');
+    const ovens = !needOven ? [-1] : fixedOven !== undefined ? [fixedOven]
+      : P.ovens.map((_, k) => k).filter((k) => dish.steps.every((s) => s.kind !== 'oven' || !s.ovens || s.ovens.includes(k)));
+    combos ??= cartesian(pending.map((i) => (i === cur ? [...dish.widen, ANY_TEMP] : dish.widen)));
+    for (const oven of ovens) for (const wid of combos) {
+      const steps = times.map((x, i) => ({ ...x, oven: dish.steps[i].kind === 'oven' ? oven : -1 }));
+      const uses = [], widen = dish.steps.map(() => 0);
+      const ranges = dish.steps.map((s) => (s.kind === 'oven' ? s.temp : null));
+      let wcost = 0;
+      pending.forEach((i, j) => {
+        const s = dish.steps[i], w = wid[j];
+        widen[i] = w;
+        if (w === ANY_TEMP) { ranges[i] = [1, 999]; wcost += PRICE.widen[20] * 2 * dish.weight; }
+        else if (w) { ranges[i] = [Math.min(s.temp[0], s.nominal - w), Math.max(s.temp[1], s.nominal + w)]; wcost += PRICE.widen[w] * dish.weight; }
+      });
+      for (let i = cur; i < n; i++) {
+        const s = dish.steps[i], running = i === cur;
+        if (running && last.ended) continue;
+        const from = running ? P.now : steps[i].from, to = steps[i].to;
+        const take = (r, n, x) => { // what the step occupies; a step in progress: see clipRunning
+          if (!running) uses.push({ r, from, to, n, ...x });
+          else for (const g of dish.running[r] ?? []) if (g.from < to) uses.push({ r, from: g.from, to: Math.min(g.to, to), n: g.n, ...x });
+        };
+        if (s.kind === 'oven') {
+          const [lo, hi] = ranges[i], prev = i > 0 ? dish.steps[i - 1] : null;
+          const cont = running || (prev && prev.kind === 'oven' && steps[i - 1].to === from);
+          take('o' + oven, s.shelves, { lo, hi });
+          const ph = cont ? 0 : P.ovens[oven].preheat;
+          if (ph > 0) uses.push({ r: 'o' + oven, from: Math.max(0, from - ph), to: from, n: 0, lo, hi });
+        } else if (s.kind === 'hob') take('hob', s.rings);
+        if (s.hands) take('hands', 1);
+      }
+      out.push({ cost: base + wcost, d, h, steps, uses, ranges, widen });
+    }
+  }
+  out.sort((a, b) => a.cost - b.cost);
+  out.info = info;
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // State: per resource, per slot: used capacity; for ovens also the temperature interval [lo, hi].
 
@@ -187,6 +295,13 @@ class State {
     this.lo = {}; this.hi = {};
     P.ovens.forEach((_, i) => { const r = this.ri['o' + i]; this.lo['o' + i] = this.loF.subarray(r * T, r * T + T); this.hi['o' + i] = this.hiF.subarray(r * T, r * T + T); });
     this.trail = [];
+    if (P.hist) P.ovens.forEach((_, i) => { // the past: what the oven was really at; off = no dish counts as preheated
+      const lo = this.lo['o' + i], hi = this.hi['o' + i];
+      for (let t = 0; t < Math.min(P.now, T); t++) {
+        const run = P.hist[i].find((r) => r.from <= t && t < r.to);
+        lo[t] = hi[t] = run ? run.temp : 0;
+      }
+    });
   }
   // compile an option into per-cell demands: idx (flat), n, lo, hi, cap. null if it conflicts with itself.
   compile(opt) {
@@ -250,7 +365,7 @@ export function tempSchedule(P, state, chosen) {
     const r = 'o' + o, lo = state.lo[r], hi = state.hi[r];
     const runs = [];
     let cur = null;
-    for (let t = 0; t < P.end; t++) {
+    for (let t = P.now; t < P.end; t++) {
       if (lo[t] === -Infinity && hi[t] === Infinity) continue; // unconstrained
       if (cur && t - cur.to <= slots(30) && Math.max(cur.lo, lo[t]) <= Math.min(cur.hi, hi[t])) {
         cur.lo = Math.max(cur.lo, lo[t]); cur.hi = Math.min(cur.hi, hi[t]); cur.to = t + 1;
@@ -259,6 +374,8 @@ export function tempSchedule(P, state, chosen) {
       }
     }
     // nominal temperatures of oven steps overlapping each run
+    const past = P.hist ? P.hist[o] : [];
+    const onAt = P.onAt ? P.onAt[o] : null; // what it is set to right now (0 = off)
     for (const run of runs) {
       const noms = [];
       chosen.forEach(({ dish, opt }) => dish.steps.forEach((s, i) => {
@@ -267,11 +384,14 @@ export function tempSchedule(P, state, chosen) {
       noms.sort((a, b) => a - b);
       const med = noms.length ? noms[Math.floor((noms.length - 1) / 2)] : run.lo;
       run.temp = Math.min(run.hi, Math.max(run.lo, med));
+      if (run === runs[0] && onAt && run.from - P.now <= slots(30) && onAt >= run.lo && onAt <= run.hi) run.temp = onAt;
     }
     // merge runs separated by short unconstrained gaps if same temperature
-    const merged = [];
+    const merged = past.map((r) => ({ ...r }));
     for (const run of runs) {
       const last = merged[merged.length - 1];
+      // `on`: the oven is already at this setting; `fresh`: it is at something else now (`was`, 0 = off), whatever the past runs say
+      if (onAt !== null && run === runs[0]) { if (onAt !== run.temp && run.temp !== undefined) { merged.push({ ...run, fresh: true, was: onAt }); continue; } if (onAt === run.temp && run.from <= P.now) run.on = true; }
       if (last && last.temp === run.temp && run.from - last.to <= slots(30)) { last.to = run.to; } else merged.push({ ...run });
     }
     res.push(merged);
@@ -326,7 +446,7 @@ export function solve(problem, { nodeLimit = 1e9, timeMs = Infinity } = {}) {
       if (s.kind !== 'oven') return;
       const st = opt.steps[i], base = state.ri['o' + st.oven] * state.T;
       let off = 0;
-      for (let t = st.from; t < st.to; t++) off += Math.max(0, state.loF[base + t] - s.temp[1], s.temp[0] - state.hiF[base + t]);
+      for (let t = Math.max(st.from, P.now); t < st.to; t++) off += Math.max(0, state.loF[base + t] - s.temp[1], s.temp[0] - state.hiF[base + t]);
       b += dish.weight * Math.min(PRICE.offCap, PRICE.offHour * (off / 10) * (SLOT / 60));
     });
     return b;
@@ -338,7 +458,7 @@ export function solve(problem, { nodeLimit = 1e9, timeMs = Infinity } = {}) {
     if (total < bestCost - 1e-9) { bestCost = total; best = { chosen: chosen.slice(), sched, cost: total }; }
   }
   function rec(cost, left, bsum) { // cost includes bsum, the forced off-temperature bounds of the placed dishes
-    if (++nodes > nodeLimit || ((nodes & 255) === 0 && Date.now() - t0 > timeMs)) { exhausted = false; return; }
+    if (++nodes > nodeLimit || ((nodes & 15) === 0 && Date.now() - t0 > timeMs)) { exhausted = false; return; }
     if (left === 0) { leaf(cost - bsum); return; }
     // bound: every remaining dish pays at least its cheapest option that still fits; pick the dish whose cheapest
     // fitting option is most expensive relative to its unconstrained cheapest (it is the one being squeezed)
