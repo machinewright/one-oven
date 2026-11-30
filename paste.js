@@ -48,12 +48,14 @@ export function makePaste({ $, esc, dur, kinds, unit, toInputT, fromInputT, add 
     e.preventDefault();
     const text = $('#p-text').value;
     const found = findSteps(text, { fan: !!$('#p-fan').value, unit: unit() });
-    rows = merge(found).slice(0, 20)
+    const all = merge(found);
+    rows = all.slice(0, 20)
       .map((r) => ({ ...r, min: r.min === null ? null : Math.ceil(r.min), max: r.max ? Math.ceil(r.max) : undefined }));
     if (!rows.length) { out.innerHTML = `<p class="note">${text.trim() ? found.skipped.length ? 'The only times I found look like parts of other steps (“every 20 minutes”).' : 'I found no cooking times in this text. It needs to say things like “bake for 25 minutes”.' : 'Paste the recipe’s instructions first.'}</p>`; return; }
     out.innerHTML = `<h4 id="p-found" tabindex="-1">${rows.length === 1 ? 'One step' : `${rows.length} steps`} found: check ${rows.length === 1 ? 'it' : 'them'} against the recipe</h4>
       <p class="note">This reads the text for times and temperatures and can get them wrong. Correct what’s wrong and untick what isn’t a step of its own. Jobs the recipe
       gives no time for (chopping, making a sauce) aren’t here.</p>
+      ${all.length > 20 ? `<p class="bad">Only the first 20 of ${all.length} steps are shown; a dish can’t have more. Paste one dish at a time.</p>` : ''}
       <ol class="prows">${rows.map(rowHTML).join('')}</ol>
       ${found.skipped.length ? `<p class="note">Times I left out, because they look like part of another step: ${found.skipped.map((x) => `“${near(x)}”`).join(', ')}.</p>` : ''}
       <div class="buttons"><button id="p-add" type="button" class="primary">Add this dish</button><span id="p-why" class="note" role="status"></span></div>`;

@@ -25,7 +25,8 @@ function toHash(menu) {
   return '#m=' + b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function strip(menu) { const m = clone(menu); delete m.source; return m; }
-const same = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+const canon = (m) => JSON.stringify(strip(clean(m) ?? m)); // clean() also puts the fields in a fixed order
+const same = (a, b) => canon(a) === canon(b);
 const raw = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const read = (key) => { try { return clean(JSON.parse(raw(key))); } catch { return null; } };
 
@@ -42,7 +43,7 @@ function setAside(m) {
   setOthers([m, ...others().filter((x) => !same(x, m))].slice(0, 6));
 }
 function save() {
-  if (linked) { const own = read(STORE); if (own && !same(own, linked)) setAside(own); linked = null; }
+  if (linked) { const own = read(STORE); if (own && !same(own, linked) && !same(own, menu)) setAside(own); linked = null; }
   if (location.hash) history.replaceState(null, '', location.href.split('#')[0]); // the address would bring back the menu as it was
   try { lastRaw = JSON.stringify(menu); localStorage.setItem(STORE, lastRaw); } catch { /* private mode */ }
   renderOthers();
@@ -59,6 +60,7 @@ function renderOthers() {
     : back ? `Another menu is kept in this browser: ${name}. ${go} · <button type="button" class="link" id="ownforget">Delete it</button>` : '';
 }
 function switchMenu() {
+  if (live.active()) return; // the dinner being cooked is the current menu
   const own = linked ? read(STORE) : null;
   if (own && own.dishes.length && !same(own, linked)) { linked = null; menu = own; } // the link's menu was only looked at: nothing to keep
   else {
@@ -287,10 +289,13 @@ function bindDishes() {
 // ---------------------------------------------------------------------------------------------------------------
 // Planning
 
-const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-let jobId = 0, timer = 0;
+let worker = null, jobId = 0, timer = 0, watchdog = 0;
+function startWorker() {
+  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = onReply;
+}
 function changed(delay = 150) {
-  if (menu.source && JSON.stringify(strip(menu)) !== JSON.stringify(strip(EXAMPLE))) delete menu.source;
+  if (menu.source && !same(menu, EXAMPLE)) delete menu.source;
   save();
   clearTimeout(timer);
   timer = setTimeout(run, delay);
@@ -301,17 +306,27 @@ function run() {
   snapshot = clone(menu);
   $('#status').textContent = 'Planning…';
   $('.plan').classList.add('stale');
+  clearTimeout(watchdog);
+  watchdog = setTimeout(() => { // far past its time limit: the menu is too much for it
+    if (live.active()) return;
+    worker.terminate(); startWorker();
+    $('#status').textContent = ''; $('.plan').classList.remove('stale'); $('#cook').disabled = true; lastR = null;
+    $('#chart').innerHTML = ''; $('#steplist').innerHTML = '';
+    say('No plan.'); $('#verdict').innerHTML = '<p class="bad">This menu has too many long steps with long pauses for the planner. Shorten the pauses, or take something out.</p>';
+  }, 30000);
   worker.postMessage({ id, problem: toProblem(snapshot), nodeLimit: 60000, timeMs: 8000 });
 }
-worker.onmessage = (e) => {
+function onReply(e) {
   if (live.message(e.data)) return;
   if (e.data.id !== jobId) return;
+  clearTimeout(watchdog);
   const r = e.data.result;
   $('#status').textContent = '';
   $('.plan').classList.remove('stale');
   if (r.error) { say('Something went wrong.'); $('#verdict').innerHTML = `<p class="bad">Something went wrong: ${esc(r.error)}</p>`; return; }
   render(r, snapshot);
-};
+}
+startWorker();
 
 // ---------------------------------------------------------------------------------------------------------------
 // Output

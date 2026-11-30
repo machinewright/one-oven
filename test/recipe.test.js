@@ -78,3 +78,26 @@ test('what the recipe leaves open is said', () => {
   assert.match(why('Fry for 2 minutes each side.'), /twice/);
   assert.match(why('Microwave for 5 minutes.'), /microwave/);
 });
+
+test('sentences a reviewer found were read wrongly', () => {
+  const left = (s) => findSteps(s).skipped.map((x) => x.text.slice(...x.mark));
+  for (const [s, steps, skip] of [
+    ['Roast for 20 mins per kg plus 90 mins, basting every 45 mins.', ['oven null'], ['90 mins', '45 mins']],
+    ['Bake at 200C for 40 minutes. Can be made ahead; add 5 minutes to the cooking time if cooking from cold.', ['oven 40 @200'], ['5 minutes']],
+    ['Simmer gently, allowing 20 minutes per 450g and 20 minutes extra.', ['-hob null'], ['20 minutes']],
+    ['Weigh the crown: allow 20 minutes per kg plus 70 minutes.', ['-prep* null'], ['70 minutes']],
+    ['Boil for 5 minutes. Meanwhile, heat the fat. Roast at 200C on the top shelf for 50 minutes to 1 hour.', ['hob 5', 'oven 50-60 @200'], []],
+    ['Cook over a low heat for 5 minutes, stirring.', ['hob* 5'], []], ['Cook over a low heat for 5 minutes, stirring occasionally.', ['hob 5'], []],
+  ]) { assert.deepEqual(S(s), steps, s); assert.deepEqual(left(s), skip, s); }
+  assert.deepEqual(H('Preheat oven to 350 degrees.'), [177]);
+  assert.deepEqual(H('Heat oven to 180°.'), [180]);
+  assert.match(temps('Heat oven to 425 degrees')[0].why.join(), /taken as °F/);
+  assert.deepEqual(H('turn the pan 180 degreesish and serve 200'), []);
+  assert.match(findSteps('Turn off the oven and leave the pavlova inside to cool completely, about 2 hours.')[0].why.join(), /switched-off oven/);
+  assert.match(findSteps('Steam for 5 hours.')[0].why.join(), /done ahead/);
+});
+
+test('degrees of turning are not temperatures', () => {
+  for (const x of ['rotate 90° and cook', 'turn the tray 180° halfway', 'rotate the pan 180 degrees']) assert.deepEqual(H(x), [], x);
+  assert.deepEqual(H('turn the oven up to 220°'), [220]);
+});

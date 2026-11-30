@@ -27,6 +27,10 @@ When it can't all fit, it says exactly which compromise it made and why.
   with an independent verifier, and check that the example (olive magazine's published Christmas timeline) is reproduced
   to the minute.
 
+- "Paste a recipe" (`src/recipe.js`, `paste.js`): rules that find times, oven temperatures and where the food is in a recipe's
+  method. Everything found is shown for checking, and every time in the text is either a step or listed as left out
+  (tested). First-sight results on 74 Wikibooks recipes, labelled by DeepSeek V4 Pro: 188 of 197 times found, 177 of
+  those with the right kind of step, 42 of 43 oven temperatures. The labels weren't corrected by hand.
 - A menu that comes from a link or from storage goes through `src/menu.js` first: only known fields, types and ranges get
   through. The page keeps several tabs in step, and sets your own menu aside when you start using one from a link.
   `proto/tabs/check.py` plays those cases in a real browser.

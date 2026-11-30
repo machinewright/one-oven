@@ -86,6 +86,24 @@ with sync_playwright() as p:
         ok(f'my menu can be brought back after {btn}', pg.locator('#ownback').is_visible())
         if pg.locator('#ownback').is_visible(): pg.click('#ownback'); ok('...and is', names(pg)[0] == 'Mine', names(pg)[:1])
         pg.reload(); pg.wait_for_timeout(500); ok('...also after a reload', names(pg)[0] == 'Mine', names(pg)[:1]); c.close()
+    # 6c reviewer's cases
+    c = b.new_context(); pg = open_(c); ready(pg); pg.click('#example'); pg.clock.run_for(500); pg.reload(); ready(pg); pg.click('#empty'); pg.wait_for_timeout(200)
+    ok('the unchanged example is not kept as "another menu"', not pg.locator('#others').is_visible()); c.close()
+    c = b.new_context(); pg = open_(c); ready(pg); rename(pg, 'Mine'); pg.click('#empty'); pg.click('#example'); pg.clock.run_for(500); ready(pg); pg.wait_for_timeout(800); pg.click('#cook'); pg.wait_for_timeout(200)
+    pg.evaluate("document.querySelector('#ownback')?.click()"); pg.click('#live [data-a=stop]'); pg.wait_for_timeout(200)
+    ok('switching menus is off while cooking', 'Mine' in pg.inner_text('#others'), pg.inner_text('#others')); c.close()
+    c = b.new_context(); A = open_(c); ready(A); rename(A, 'Mine'); A.wait_for_timeout(1500); A.click('#cook'); A.wait_for_timeout(300)
+    B = open_(c, URL + '#m=' + enc(MENU('Theirs'))); B.wait_for_timeout(500); B.click('#live [data-a=stop]'); B.wait_for_timeout(300)
+    ok('the menu being cooked is not offered as another menu', not B.locator('#ownback').is_visible(), B.inner_text('#others')); c.close()
+    c = b.new_context(); A = open_(c); ready(A); A.click('#cook'); A.wait_for_timeout(300); B = open_(c); B.wait_for_timeout(600)
+    B.evaluate("() => { const s = JSON.parse(localStorage.getItem('oven-cook-v1')); s.sound = !s.sound; localStorage.setItem('oven-cook-v1', JSON.stringify(s)); }") # a change A hears of
+    A.wait_for_timeout(300); A.evaluate("() => { const s = JSON.parse(localStorage.getItem('oven-cook-v1')); s.sound = !s.sound; localStorage.setItem('oven-cook-v1', JSON.stringify(s)); }") # one it hasn't yet
+    box(A).first.click(); A.wait_for_timeout(200)
+    ok('a tap that was not recorded says so', "recorded" in A.inner_text('#live')); c.close()
+    c = b.new_context(); big = MENU('x'); big['dishes'] = [{'name': f'D{i}', 'hold': 1440, 'steps': [{'kind': 'oven', 'min': 300, 'temp': 180, 'shelves': 1, 'wait': 900}] * 10} for i in range(3)]
+    pg = open_(c, URL + '#m=' + enc(big)); pg.wait_for_timeout(1500); pg.clock.run_for(31000); pg.wait_for_timeout(500)
+    ok('a menu too big to plan says so', 'too many long steps' in pg.inner_text('#verdict'), pg.inner_text('#verdict'))
+    pg.click('#example'); pg.clock.run_for(500); ready(pg); ok('...and planning works again after it', 'fits' in pg.inner_text('#verdict')); c.close()
     # 7 beep after a reload
     c = b.new_context(); A = open_(c); ready(A); A.add_init_script("window.__beeps=0;const O=AudioContext.prototype.createOscillator;AudioContext.prototype.createOscillator=function(){window.__beeps++;return O.call(this)}")
     A.reload(); ready(A); A.click('#cook'); A.wait_for_timeout(300); A.locator('#live input[data-a=sound]').click(); A.wait_for_timeout(200)

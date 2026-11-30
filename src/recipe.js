@@ -78,17 +78,18 @@ const GAS = { '1/4': 110, '¼': 110, '1/2': 120, '½': 120, 1: 140, 2: 150, 3: 1
 // Every oven temperature in the text: { at, end, temp, why }. "200C/180C fan/gas 6" is one.
 export function temps(text, { fan = false, unit = 'C' } = {}) {
   const found = [];
-  const re = /(fan(?:[ -](?:forced|assisted|oven))?(?: oven)?\s*(?:at\s*)?)?(?:(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*[CF]?\s*(?:-|–|to)\s*)?(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*(c(?:elsius|entigrade)?|f(?:ahrenheit)?)\b(\s*\(?(?:fan|convection)(?:[ -](?:forced|assisted|oven))?)?|gas(?: ?mark)?\s*(¼|½|1\/[24]|\d)(?![\d\w])/gi;
+  const re = /(fan(?:[ -](?:forced|assisted|oven))?(?: oven)?\s*(?:at\s*)?)?(?:(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*[CF]?\s*(?:-|–|to)\s*)?(\d{2,3})\s*(?:°|º|˚|degrees?|deg\.?)?\s*(c(?:elsius|entigrade)?|f(?:ahrenheit)?|(?<=°|º|˚|degrees?\s?))(?!\w)(\s*\(?(?:fan|convection)(?:[ -](?:forced|assisted|oven))?)?|gas(?: ?mark)?\s*(¼|½|1\/[24]|\d)(?![\d\w])/gi;
   for (const m of text.matchAll(re)) {
     if (m[6]) { if (GAS[m[6]]) found.push({ at: m.index, end: m.index + m[0].length, gas: GAS[m[6]] }); continue; }
-    const f = /^f/i.test(m[4]), v = +m[3], lo = m[2] ? +m[2] : v;
+    const bare = !m[4], f = bare ? +m[3] >= 300 : /^f/i.test(m[4]), v = +m[3], lo = m[2] ? +m[2] : v;
     if (f ? v < 200 || v > 550 : v < 90 || v > 290) continue; // meat thermometer, proving drawer, not an oven
     const before = text.slice(Math.max(0, m.index - 45), m.index);
+    if (bare && (v < 120 || (/\b(?:rotat\w+|turn\w*|angle|flip)\b[^.]*$/i.test(before) && !/\boven\b[^.]*$/i.test(before)))) continue; // "rotate 90°"
     const about = before.match(/.*\b(internal|thermometer|reach\w*|registers?|reads?|oil|fat|syrup|sugar|caramel)\b([^.]*)$/is);
     if (about && !/\b(oven|roast|bak)/i.test(about[2])) continue;
     const C = (x) => (f ? (x - 32) * 5 / 9 : x);
     const isRange = C(lo) >= 90 && lo < v && C(v) - C(lo) <= 60;
-    found.push({ at: m.index, end: m.index + m[0].length, f, v: C(v), lo: isRange ? C(lo) : C(v), fan: !!(m[1] || m[5]) });
+    found.push({ at: m.index, end: m.index + m[0].length, f, bare, v: C(v), lo: isRange ? C(lo) : C(v), fan: !!(m[1] || m[5]) });
   }
   const groups = [];
   for (const t of found) {
@@ -104,6 +105,7 @@ export function temps(text, { fan = false, unit = 'C' } = {}) {
     if (!t) { t = pick(conv) ?? gas[0] ?? pick(fans); }
     if (fan && !fans.length) why.push('the recipe gives no fan temperature here; this is the one it gives');
     if (!fan && !conv.length && !gas.length) why.push('the recipe gives only a fan temperature here');
+    if (t.bare) why.push(`the recipe doesn’t say °C or °F: taken as °${t.f ? 'F' : 'C'}`);
     if (t.lo !== undefined && t.lo < t.v) why.push('the recipe gives a range; this is its lower end');
     return { at, end, temp: t.gas ?? t.lo, why };
   });
@@ -151,7 +153,7 @@ export function findSteps(recipe, opt = {}) {
     const quote = recipe.slice(s.from, s.to).trim(), q0 = s.from + str.search(/\S/), mark = (t) => [t.at - q0, t.end - q0];
     const isPre = /\b(?:pre-?heat|heat (?:the |your |an? )?oven|set (?:the |your )?oven|turn (?:on )?the oven(?: on)?|oven to)\b/i.test(str);
     if (/\b(?:meanwhile|in the meantime|at the same time|while (?:the |it|they|that|this|you|your|\w+ (?:is|are))|as the \w+ (?:cooks?|bakes?|roasts?))/i.test(str) && !/^while (?:still )?(?:warm|hot)/i.test(quote)) parallel = s.para;
-    else if (parallel === s.para && /\b(?:(?:once|when) (?:the|it|they)|rest\b|out of the oven|from the oven|carve)/i.test(str)) parallel = -1; // back to the main thing
+    else if (parallel === s.para && /\b(?:(?:once|when) (?:the|it|they)|rest\b|out of the oven|from the oven|carve)|^(?:then )?(?:roast|bake)\b/i.test(quote)) parallel = -1; // back to the main thing
     const par = parallel === s.para;
     const optional = /^(?:if\b|alternative|optional|for a .{0,30}version|you can|to (?:freeze|store|keep|make ahead))|\balternatively\b|\b(?:if|should) (?:it|they|the \w+) (?:is|are|seems?|looks?|isn't|aren't|needs?)\b/i.test(quote);
     const tempBefore = temp, whyBefore = tempWhy;
@@ -173,6 +175,8 @@ export function findSteps(recipe, opt = {}) {
       const stands = /\bfor (?:at least |about |around |a minimum of |up to )*$/i.test(close) || /^(?:rest|other)$/.test((W.filter((w) => w.at >= prevEnd && w.at < t.at && !/fridge|refrig/i.test(w.w)).pop() ?? {}).kind ?? ''); // "rest for 20 minutes before carving" is a step; "add 5 minutes before the end" isn't
       if (!(stands && /^\s*before\b(?! the end)/i.test(post)) && !(stands && /\bfor (?:at least |about |around |a minimum of |up to )*$/i.test(close)) && /^\s*(?:or so )?(?:before|ahead|prior|in advance|from the end|apart|into|old|until (?:the end|serving))\b/i.test(post)) { skipped.push({ text: quote, mark: mark(t) }); continue; }
       if (/^\s*for (?:a|an|your) [^.]{0,25}(?:kg|kilo|lb|pound)/i.test(post) && out.length && out[out.length - 1].min === null && out[out.length - 1].at >= s.from) { skipped.push({ text: quote, mark: mark(t) }); continue; }
+      if (/(?:\bper|\/|\bfor (?:each|every)) ?(?:\d+ ?)?(?:kg|kilo\w*|lb|pound|g\b)/i.test(text.slice(s.from, t.at)) && (/\b(?:plus|and) (?:an? )?(?:extra |another |a further )?$/i.test(close) || /^ (?:extra|over)\b/i.test(post))) { skipped.push({ text: quote, mark: mark(t) }); continue; } // "20 minutes per kg plus 90 minutes": part of the sum
+      if (/^ (?:extra )?(?:to|off|from) the (?:cooking|roasting|baking) time/i.test(post)) { skipped.push({ text: quote, mark: mark(t) }); continue; }
       // where
       const lo = Math.max(prevEnd, s.from), before = W.filter((w) => w.at >= lo && w.at < t.at), after = W.filter((w) => w.at >= t.end && w.at < nextAt);
       const strong = (l) => l.filter((w) => w.kind !== 'prep' && w.kind !== 'other');
@@ -210,6 +214,9 @@ export function findSteps(recipe, opt = {}) {
       if (st.kind === 'prep') st.hands = true;
       if (/^[^.,;]{0,12}\b(?:(?:on|per|for) each side|per side|each side|on both sides|a side|each way)\b/i.test(post) || /\beach side (?:for )?(?:about )?$/i.test(close)) { st.min *= 2; if (st.max) st.max *= 2; why.push('each side: counted twice'); }
       if (/^\s*(?:\/|per|a|for (?:each|every)|an?)\s*(?:\d+\s*)?(?:kg|kilo\w*|lb|pound|g\b|500)/i.test(post) || /\bper (?:kg|lb|pound|kilo)/i.test(post.slice(0, 30))) { st.min = null; delete st.max; why.push('depends on the weight: work out the time'); if (/\b(?:calculat\w+|allow(?:ing)?)\b/i.test(str)) { st.use = false; if (hs.length || temp !== null) { st.kind = 'oven'; st.temp = temp; } } }
+      if (st.kind === 'hob' && st.min !== null && st.min <= 10 && /\bstirring\b(?! (?:occasionally|often|now and|once|halfway|from time|frequently|every))/i.test(str)) st.hands = true;
+      if (st.kind === 'other' && /\b(?:in|inside)\b.*\boven\b|\boven\b.*\b(?:in it|inside)\b/i.test(str) && /\b(?:leave|cool|turn(?:ed)? off)/i.test(str)) why.push('this seems to happen in the switched-off oven: nothing else can use it meanwhile');
+      if (st.kind === 'hob' && st.min >= 180) why.push('long: can it be done ahead?');
       if (st.kind === 'other' && st.min >= 180) { st.use = false; why.push('long and needs nothing: probably done ahead'); }
       if (optional) { st.use = false; why.push('only in some cases, or another way of doing it'); } else if (par) { st.use = false; why.push('happens alongside another step: add it as a dish of its own if it needs the hob, the oven or you'); }
       if (st.kind === 'oven' || st.kind === 'hob') cooked = true;
