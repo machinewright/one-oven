@@ -5,7 +5,8 @@
 import { solve } from './src/plan.js';
 import { liveProblem, replan } from './src/live.js';
 
-const LIVE_NODES = 4000; // up to 37 serving times are tried
+// Up to 37 serving times are tried, so each gets a share of the time: the agreed one most.
+const LIVE_NODES = 4000, LIVE_MS = 8000, FIRST_MS = 1500, EACH_MS = 400, LEAST_MS = 60;
 
 function pack(r) {
   return {
@@ -14,15 +15,20 @@ function pack(r) {
     dishes: r.active.map((d) => ({ index: d.index, name: d.name, serve: d.serve, hold: d.hold, steps: d.steps, started: d.progress ? d.progress.length : 0 })),
     chosen: r.best ? r.best.chosen.map((o) => ({ dropped: !!o.dropped, d: o.d, h: o.h, steps: o.steps, ranges: o.ranges, widen: o.widen ?? [] })) : null,
     why: r.best ? r.best.why : null,
-    sched: r.best ? r.best.sched.map((runs) => runs.map(({ from, to, temp, fresh, on }) => ({ from, to, temp, ...(fresh ? { fresh } : {}), ...(on ? { on } : {}) }))) : null,
+    sched: r.best ? r.best.sched.map((runs) => runs.map(({ from, to, temp, fresh, on, was }) => ({ from, to, temp, ...(fresh ? { fresh, was } : {}), ...(on ? { on } : {}) }))) : null,
   };
 }
 self.onmessage = (e) => {
   const m = e.data;
   try {
     if (m.live) {
+      const t0 = Date.now();
+      let first = true;
       const at = (shift) => {
-        const p = liveProblem(m.live, m.now, shift), r = solve(p, { nodeLimit: LIVE_NODES });
+        const left = Math.max(LEAST_MS, LIVE_MS - (Date.now() - t0));
+        const timeMs = Math.min(left, first ? FIRST_MS : EACH_MS);
+        first = false;
+        const p = liveProblem(m.live, m.now, shift), r = solve(p, { nodeLimit: LIVE_NODES, timeMs });
         r.lateAhead = p.lateAhead;
         return r;
       };

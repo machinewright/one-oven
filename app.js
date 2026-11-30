@@ -310,7 +310,7 @@ function compromises(r, snap) {
         const gap = o.steps[k].from - o.steps[k - 1].to;
         if (gap > d.steps[k - 1].wait) parts.push(`waits ${dur(gap * 5)} between ${stepName(d.steps[k - 1])} and ${stepName(d.steps[k])} (your recipe says ${d.steps[k - 1].wait ? `at most ${dur(d.steps[k - 1].wait * 5)}` : 'straight on'})`);
       }
-      if (r.lateAhead.includes(d.index)) parts.push(`is done at ${clock(o.d)}, later than you wanted it ready (${esc(m.readyBy)})`);
+      if (m.readyBy && (r.lateAhead.includes(d.index) || o.d > d.serve)) parts.push(`${d.started === o.steps.length && o.d <= (r.P.now ?? 0) ? 'was' : 'is'} done at ${clock(o.d)}, later than you wanted it ready (${esc(m.readyBy)})`);
     }
     if (offs.length) parts.push(`cooks at ${offs.join(', then ')}${m && m.exact ? '' : '; most roasting copes with that, but tick “exact temperature” if this dish can’t'}`);
     if (parts.length) out.push(`${N} ${parts.join('; it also ')}.${m && m.top ? ' (It’s marked “matters most”, so the planner already gave it more weight than the others.)' : ''}`);
@@ -341,8 +341,8 @@ function events(r) {
   r.sched.forEach((runs, o) => runs.forEach((run, k) => {
     const prev = runs[k - 1], next = runs[k + 1];
     const SHORT = 3; // gaps of 15 minutes or less: keep the oven on
-    const wasOff = !prev || run.fresh || run.from - prev.to > SHORT;
-    const verb = wasOff ? `Turn ${ovenName(o)} on to` : run.temp > prev.temp ? `Turn ${ovenName(o)} up to` : run.temp < prev.temp ? `Turn ${ovenName(o)} down to` : '';
+    const before = run.fresh ? run.was : !prev || run.from - prev.to > SHORT ? 0 : prev.temp;
+    const verb = !before ? `Turn ${ovenName(o)} on to` : run.temp > before ? `Turn ${ovenName(o)} up to` : run.temp < before ? `Turn ${ovenName(o)} down to` : '';
     if (verb && !run.on) add(run.from, 1, `${verb} <strong>${showT(run.temp)}</strong>`, 'temp', { key: `t:${o}:${run.from}:${run.temp}`, oven: o, temp: run.temp });
     if (!next || next.from - run.to > SHORT) add(run.to, 0.5, `Turn ${ovenName(o)} off`, 'temp', { key: `t:${o}:${run.to}:0`, oven: o, temp: 0 });
   }));

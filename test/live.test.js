@@ -41,7 +41,7 @@ export function check(ses, now, shift, r, p) {
   const T = r.P.end + 60, use = {}, add = (k, t, n) => { (use[k] ??= new Array(T).fill(0))[t] += n; };
   const hist = history(ses, now);
   const tempAt = (o, t) => (t < now ? hist[o] : r.best.sched[o].filter((x) => x.to > now)).find((x) => x.from <= t && t < x.to)?.temp;
-  const running = { hob: 0, hands: 0 };
+  const over = {}; // what steps in progress take, per slot
   r.active.forEach((d, pi) => {
     const o = r.best.chosen[pi], md = ses.menu.dishes[d.index], pr = progress(ses, d.index, now);
     if (o.dropped) { if (pr.length) errs.push(`${d.name}: started, then dropped`); return; }
@@ -58,10 +58,10 @@ export function check(ses, now, shift, r, p) {
         if (!pr.length && k && st.from - o.steps[k - 1].to > Math.ceil((md.steps[k - 1].wait ?? 0) / 5)) errs.push(`${d.name} ${k}: pause`);
       }
       for (let t = Math.max(now, st.from); t < st.to; t++) {
-        if (s.kind === 'hob') { add('hob', t, s.rings ?? 1); if (pr[k] && t === now) running.hob += s.rings ?? 1; }
-        if (s.kind === 'prep' || (s.kind === 'hob' && s.hands)) { add('hands', t, 1); if (pr[k] && t === now) running.hands++; }
+        if (s.kind === 'hob') { add('hob', t, s.rings ?? 1); if (pr[k]) (over.hob ??= [])[t] = (over.hob[t] ?? 0) + (s.rings ?? 1); }
+        if (s.kind === 'prep' || (s.kind === 'hob' && s.hands)) { add('hands', t, 1); if (pr[k]) (over.hands ??= [])[t] = (over.hands[t] ?? 0) + 1; }
         if (s.kind === 'oven') { add('o' + st.oven, t, s.shelves ?? 1);
-          if (pr[k] && t === now) running['o' + st.oven] = (running['o' + st.oven] ?? 0) + (s.shelves ?? 1); }
+          if (pr[k]) (over['o' + st.oven] ??= [])[t] = (over['o' + st.oven][t] ?? 0) + (s.shelves ?? 1); }
         if (s.kind === 'oven' && !pr[k]) { const c = tempAt(st.oven, t); if (c === undefined || Math.abs(c - s.temp) > (md.exact ? 0 : 20)) errs.push(`${d.name} ${k}: at ${c} at ${t}`); }
       }
       if (s.kind === 'oven' && !pr[k]) {
@@ -77,8 +77,8 @@ export function check(ses, now, shift, r, p) {
   });
   for (const [k, arr] of Object.entries(use)) {
     const cap = k === 'hob' ? ses.menu.rings : k === 'hands' ? ses.menu.cooks : ses.menu.ovens[+k.slice(1)].shelves;
-    const c = Math.max(cap, running[k] ?? 0); // what's already running can't be stopped, but nothing may be added to it
-    arr.forEach((v, t) => { if (v > c) errs.push(`${k} ${v}/${c} at ${t}`); });
+    // what's already running can't be stopped, but nothing may be added to it
+    arr.forEach((v, t) => { const c = Math.max(cap, over[k]?.[t] ?? 0); if (v > c) errs.push(`${k} ${v}/${c} at ${t}`); });
   }
   return errs;
 }
@@ -201,6 +201,14 @@ test('more in the kitchen at once than it holds: it carries on, nothing is added
   assert.ok(c.dropped || c.steps[0].from >= 26, 'C waits for a ring');
 });
 
+test('two hands-on jobs at once: when one is over, the other still needs the cook', () => {
+  const { ses } = start(M([{ name: 'A', hold: 60, steps: [{ kind: 'prep', min: 20 }] }, { name: 'B', hold: 60, steps: [{ kind: 'prep', min: 60 }] }, { name: 'C', hold: 60, steps: [{ kind: 'prep', min: 20 }] }]));
+  ses.ticks = { 's:0:0': 18, 's:1:0': 18 };
+  const r = at(ses, 19), c = r.best.chosen[2];
+  assert.ok(!c.dropped && c.steps[0].from >= 30, JSON.stringify(c.steps));
+  assert.deepEqual(check(ses, 19, 0, r, liveProblem(ses, 19, 0)), []);
+});
+
 test('time spent at the wrong temperature is not charged twice', () => {
   // the oven was off (or never ticked on) for part of A's time; that is the same whatever happens next, so
   // it must not change which plan wins: compared with trying every shift and every option by brute force
@@ -286,4 +294,12 @@ test('an oven that is already on needs no turning on, even in the slot it was tu
     const r = at(ses, now, -21).ok ? at(ses, now, -20) : at(ses, now, 0);
     assert.ok(!r.best.sched[0].some((x) => x.fresh));
   }
+});
+
+test('an oven set to the wrong temperature this very minute: the new plan sets it back', () => {
+  const { ses } = start(M([{ name: 'A', exact: true, hold: 0, steps: [oven(60, 200)] }]));
+  ses.temps = [{ oven: 0, slot: 10, temp: 200 }, { oven: 0, slot: 24, temp: 160 }];
+  ses.ticks = { 's:0:0': 20 };
+  const run = at(ses, 24).best.sched[0].find((x) => x.from >= 24);
+  assert.ok(run && run.fresh && run.was === 160 && run.temp === 200);
 });
