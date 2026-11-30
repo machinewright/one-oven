@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OWNER=machinewright; REPO=one-oven
 [ -z "$(git status --porcelain)" ] || { echo "uncommitted changes; commit first" >&2; exit 1; }
-source ~/.nvm/nvm.sh >/dev/null 2>&1; node --test test/ >/dev/null || { echo "tests fail" >&2; exit 1; }
+source ~/.nvm/nvm.sh >/dev/null 2>&1; node scripts/stamp.js --check && node --test test/ >/dev/null || { echo "tests fail" >&2; exit 1; }
 if ! gh repo view "$OWNER/$REPO" >/dev/null 2>&1; then
   gh repo create "$OWNER/$REPO" --public --description "One oven, one dinner: a cooking-day planner that fits your oven, hob and hands, and says plainly where it has to compromise." \
     --homepage "https://$OWNER.github.io/$REPO/" --disable-wiki

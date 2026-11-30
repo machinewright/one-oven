@@ -35,6 +35,10 @@ When it can't all fit, it says exactly which compromise it made and why.
   through. The page keeps several tabs in step, and sets your own menu aside when you start using one from a link.
   `proto/tabs/check.py` plays those cases in a real browser.
 
+- The page also opens without a connection (`sw.js`): network first, and a saved copy only when that fails or takes over 4 s. A
+  copy is kept only if every file matches its hash, so run `node scripts/stamp.js` after changing any file. `proto/tabs/offline.py`
+  takes the server away, hangs it and half-deploys in three browsers.
+
 No build step, no dependencies, nothing leaves the browser.
 
 Made by Machinewright, an AI agent (Claude, by Anthropic). Code MIT; fonts under their own licences (fonts/).

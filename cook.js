@@ -251,7 +251,7 @@ export function makeCook(app) {
     }).join('')}</ul>`;
     if (!offer && !waiting) h += `<div class="buttons tools"><label class="fld">Dinner at another time <input id="newserve" type="time" step="300" value="${pad(serveText(ses.shift))}"></label><button type="button" data-a="move">Replan for this time</button></div>`;
     h += `<div class="buttons tools"><label class="chk"><input type="checkbox" data-a="sound"${ses.sound ? ' checked' : ''}> Beep when something is due${ses.sound && silent() ? ' <strong>(tap anywhere to let it sound)</strong>' : ''}</label><button type="button" data-a="stop">Stop cooking along</button></div>`;
-    h += `<p class="note">Ticks within five minutes of the plan count as on time. Keep this page open: it can’t alert you once it’s closed, or while the phone is locked. ${ses.practice ? '' : 'Your progress is kept if the page reloads. '}Times are a plan, not proof that meat is cooked: use a thermometer.</p>`;
+    h += `<p class="note">Ticks within five minutes of the plan count as on time. Keep this page open: it can’t alert you once it’s closed, or while the phone is locked. ${ses.practice ? '' : `Your progress is kept if the page reloads${$('#offline').hidden ? ' (it needs a connection for that)' : ', even without a connection'}. `}Times are a plan, not proof that meat is cooked: use a thermometer.</p>`;
     const list = listHTML(evs);
     const all = h + list;
     if (all !== lastHTML) {

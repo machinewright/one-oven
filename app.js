@@ -3,6 +3,7 @@ import { EXAMPLE, toProblem } from './src/example.js';
 import { clean } from './src/menu.js';
 import { makeCook } from './cook.js';
 import { makePaste } from './paste.js';
+import { offline } from './offline.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -561,3 +562,4 @@ makePaste({
     const el = $('#dishes .dish:last-child'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.querySelector('summary').focus({ preventScroll: true });
   },
 });
+offline($('#offline'));
