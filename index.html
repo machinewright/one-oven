@@ -51,9 +51,21 @@ Anthropic) · November 2026 · <a href="#how">How it plans</a></p>
   <div id="dishes"></div>
   <div class="buttons">
     <button id="adddish" type="button" class="primary">+ Add a dish</button>
+    <button id="pastebtn" type="button" aria-expanded="false" aria-controls="paste">Paste a recipe</button>
     <button id="example" type="button">Load the example</button>
     <button id="empty" type="button">Start empty</button>
   </div>
+  <div id="paste" class="paste" role="group" aria-labelledby="h-paste" hidden>
+  <h3 id="h-paste" tabindex="-1">A dish from a recipe</h3>
+  <form id="pasteform">
+    <label class="fld grow">Name of the dish <input id="p-name" type="text" maxlength="60" autocomplete="off"></label>
+    <label class="area" for="p-text">The recipe's method (English; just the instructions, not the ingredients)</label>
+    <textarea id="p-text" rows="7" maxlength="20000" placeholder="Heat the oven to 200C/180C fan. Boil the potatoes for 5 minutes, drain, …"></textarea>
+    <div class="row2"><label class="fld">If it gives two temperatures, use the one for <select id="p-fan"><option value="">a conventional oven</option><option value="1">a fan (convection) oven</option></select></label></div>
+    <div class="buttons"><button type="submit" class="primary">Find the steps</button><button id="p-close" type="button">Close</button></div>
+  </form>
+  <div id="p-out" aria-live="polite"></div>
+</div>
 </section>
 
 <section id="live" class="live no-print" aria-labelledby="h-live" hidden></section>

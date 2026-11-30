@@ -184,3 +184,17 @@ input[type=time] { min-width: 7.5em; }
 .nowline { position: absolute; top: 0; bottom: 0; border-left: 2px solid #a3271f; }
 .steplist input:disabled + span { cursor: default; }
 .live h3, .live .opt, .live li { scroll-margin-top: 90px; }
+
+/* paste a recipe */
+.paste { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--panel-edge); }
+.paste .fld.grow { display: flex; flex-wrap: wrap; }
+.paste .area { display: block; margin: 12px 0 5px; font-weight: 550; }
+.paste textarea { width: 100%; font: 400 15px/1.5 var(--sans); padding: 8px 10px; border: 1px solid #cfc5ae; border-radius: 8px; background: #fff; color: inherit; resize: vertical; }
+.paste h4 { font: 650 15px/1.35 var(--sans); margin: 20px 0 6px; }
+.prows { list-style: none; margin: 12px 0; padding: 0; }
+.prow { background: #fff; border: 1px solid var(--panel-edge); border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; }
+.prow.skip { background: transparent; border-style: dashed; }
+.prow.skip .pq { color: var(--muted); }
+.prow .pq { margin: 8px 0 0; font: 400 16px/1.45 var(--serif); }
+.prow .pq mark { background: #fbe7b2; color: inherit; padding: 0 2px; border-radius: 3px; }
+.prow .pw { margin: 6px 0 0; font-size: 13.5px; line-height: 1.4; color: #8a4b12; }

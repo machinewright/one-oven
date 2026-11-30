@@ -6,7 +6,7 @@
 //   min    minutes, or null if the recipe doesn't say how long (the cook has to fill it in)
 //   temp   in °C, null if the text gives none
 //   use    false if this is probably not a step of its own (optional, alongside another step, the day before)
-//   text   the sentence; `at` where the time stands in the recipe
+//   text   the sentence; `mark` where the time stands in it, `at` where it stands in the recipe
 
 const FRAC = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3 };
 const WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty-five': 45 };
@@ -130,14 +130,15 @@ function words(s) {
 
 export function findSteps(recipe, opt = {}) {
   const text = recipe.replace(/[éè]/g, 'e').replace(/[’‘]/g, "'").replace(/\r/g, ' ').replace(/[\u00a0\u2009\u202f]/g, ' '); // same length, so places in it are places in the recipe
-  const T = times(text), H = temps(text, opt), out = [];
+  const T = times(text), H = temps(text, opt), out = [], skipped = [];
   let place = null, temp = null, tempWhy = [], parallel = -1, cooked = false; // place: where the food is, as far as the text has said
   for (const s of sentences(text)) {
     const str = text.slice(s.from, s.to), W = words(str).map((w) => ({ ...w, at: w.at + s.from, end: w.end + s.from }));
     const ts = T.filter((t) => t.at >= s.from && t.at < s.to), hs = H.filter((h) => h.at >= s.from && h.at < s.to);
-    const quote = recipe.slice(s.from, s.to).trim();
+    const quote = recipe.slice(s.from, s.to).trim(), q0 = s.from + str.search(/\S/), mark = (t) => [t.at - q0, t.end - q0];
     const isPre = /\b(?:pre-?heat|heat (?:the |your |an? )?oven|set (?:the |your )?oven|turn (?:on )?the oven(?: on)?|oven to)\b/i.test(str);
     if (/\b(?:meanwhile|in the meantime|at the same time|while (?:the |it|they|that|this|you|your|\w+ (?:is|are))|as the \w+ (?:cooks?|bakes?|roasts?))/i.test(str) && !/^while (?:still )?(?:warm|hot)/i.test(quote)) parallel = s.para;
+    else if (parallel === s.para && /\b(?:(?:once|when) (?:the|it|they)|rest\b|out of the oven|from the oven|carve)/i.test(str)) parallel = -1; // back to the main thing
     const par = parallel === s.para;
     const optional = /^(?:if\b|alternative|optional|for a .{0,30}version|you can|to (?:freeze|store|keep|make ahead))|\balternatively\b|\b(?:if|should) (?:it|they|the \w+) (?:is|are|seems?|looks?|isn't|aren't|needs?)\b/i.test(quote);
     const tempBefore = temp, whyBefore = tempWhy;
@@ -147,16 +148,18 @@ export function findSteps(recipe, opt = {}) {
       const pre = text.slice(prevEnd, t.at), post = text.slice(t.end, nextAt), close = text.slice(Math.max(s.from, t.at - 40), t.at);
       const why = [];
       // times that belong to another step
-      if (/\b(?:every|each|after(?: (?:about|around|the first))?|(?:the )?(?:last|final|first)|within|no (?:longer|more) than|for the (?:last|final|first)|than|halfway|time:?|takes?:?|total:?)\s*(?:of\s*)?(?:about\s+|approximately\s+|roughly\s+|around\s+)?$/i.test(close) && !/\btakes? (?:about |around |approximately )?$/i.test(close)) continue;
-      if (out.length && out[out.length - 1].min === null && /\([^)]*$/.test(text.slice(out[out.length - 1].at, t.at))) continue; // "1 hour/kg (a 7 kg ham takes 7 hours)"
-      if (/\(\s*or\s*$/i.test(close) || /^\s*(?:marks?|timer|intervals)\b/i.test(post)) continue;
-      if (/^[^.]{0,12}\b(?:days?|weeks?|months?)\b/i.test(post) && /(?:-|–|to|or)\s*$/.test(text.slice(t.at, t.end))) continue;
+      if (/\b(?:every|each|after(?: (?:about|around|the first))?|(?:the )?(?:last|final|first)|within|no (?:longer|more) than|for the (?:last|final|first)|than|halfway|time:?|takes?:?|total:?)\s*(?:of\s*)?(?:about\s+|approximately\s+|roughly\s+|around\s+)?$/i.test(close) && !/\btakes? (?:about |around |approximately )?$/i.test(close)) { skipped.push({ text: quote, mark: mark(t) }); continue; }
+      if (out.length && out[out.length - 1].min === null && /\([^)]*$/.test(text.slice(out[out.length - 1].at, t.at))) { skipped.push({ text: quote, mark: mark(t) }); continue; } // "1 hour/kg (a 7 kg ham takes 7 hours)"
+      if (/\(\s*or\s*$/i.test(close) || /^\s*(?:marks?|timer|intervals)\b/i.test(post)) { skipped.push({ text: quote, mark: mark(t) }); continue; }
+      if (/^[^.]{0,12}\b(?:days?|weeks?|months?)\b/i.test(post) && /(?:-|–|to|or)\s*$/.test(text.slice(t.at, t.end))) { skipped.push({ text: quote, mark: mark(t) }); continue; }
       if (/^\s*(?:or (?:so|more) )?(?:before|ahead of) (?:cooking|roasting|baking|you (?:want to )?(?:cook|roast)|(?:it|they) goe?s? in)/i.test(post) || /^\s*before (?:cooking|roasting|baking)/i.test(post)) {
-        if (/\b(?:fridge|refrigerator|room temperature)\b/i.test(str)) out.push({ kind: 'other', min: t.min, ...(t.max ? { max: t.max } : {}), text: quote, at: t.at, why: [], use: true, word: 'other', w: 'leave' }); // out of the fridge an hour before
+        if (/\b(?:fridge|refrigerator|room temperature)\b/i.test(str)) out.push({ kind: 'other', min: t.min, ...(t.max ? { max: t.max } : {}), text: quote, mark: mark(t), at: t.at, why: [], use: true, word: 'other', w: 'leave' }); // out of the fridge an hour before
+        if (!/\b(?:fridge|refrigerator|room temperature)\b/i.test(str)) skipped.push({ text: quote, mark: mark(t) });
         continue;
       }
-      if (/^\s*(?:or so )?(?:before|ahead|prior|in advance|from the end|apart|into|old|until (?:the end|serving))\b/i.test(post)) continue;
-      if (/^\s*for (?:a|an|your) [^.]{0,25}(?:kg|kilo|lb|pound)/i.test(post) && out.length && out[out.length - 1].min === null && out[out.length - 1].at >= s.from) continue;
+      const stands = /\bfor (?:at least |about |around |a minimum of |up to )*$/i.test(close) || /^(?:rest|other)$/.test((W.filter((w) => w.at >= prevEnd && w.at < t.at && !/fridge|refrig/i.test(w.w)).pop() ?? {}).kind ?? ''); // "rest for 20 minutes before carving" is a step; "add 5 minutes before the end" isn't
+      if (!(stands && /^\s*before\b(?! the end)/i.test(post)) && !(stands && /\bfor (?:at least |about |around |a minimum of |up to )*$/i.test(close)) && /^\s*(?:or so )?(?:before|ahead|prior|in advance|from the end|apart|into|old|until (?:the end|serving))\b/i.test(post)) { skipped.push({ text: quote, mark: mark(t) }); continue; }
+      if (/^\s*for (?:a|an|your) [^.]{0,25}(?:kg|kilo|lb|pound)/i.test(post) && out.length && out[out.length - 1].min === null && out[out.length - 1].at >= s.from) { skipped.push({ text: quote, mark: mark(t) }); continue; }
       // where
       const lo = Math.max(prevEnd, s.from), before = W.filter((w) => w.at >= lo && w.at < t.at), after = W.filter((w) => w.at >= t.end && w.at < nextAt);
       const strong = (l) => l.filter((w) => w.kind !== 'prep' && w.kind !== 'other');
@@ -176,7 +179,7 @@ export function findSteps(recipe, opt = {}) {
       const word = kind;
       const gadget = str.match(/\b(?:slow cooker|crock-?pot|instant pot|pressure cooker|air[ -]?fryer|rice cooker|bread (?:machine|maker))/i);
       if (gadget) { kind = 'other'; why.length = 0; why.push(`in the ${gadget[0].toLowerCase()}`); }
-      const st = { kind, min: t.min, text: quote, at: t.at, why, use: true, word, w: w ? w.w : '' };
+      const st = { kind, min: t.min, text: quote, mark: mark(t), at: t.at, why, use: true, word, w: w ? w.w : '' };
       if (t.max) st.max = t.max;
       if (kind === 'micro') { st.kind = 'other'; why.push('in the microwave'); }
       if (kind === 'grill') { st.kind = 'oven'; why.push('under the grill (broiler): the oven can’t do anything else meanwhile; set a temperature'); st.temp = null; }
@@ -216,7 +219,7 @@ export function findSteps(recipe, opt = {}) {
     else if (!moved && !ts.length && W.some((w) => w.kind === 'hob')) place = 'hob';
     else if (!ts.length && /\b(?:saucepan|frying pan|skillet|wok|stockpot|large pot|on the (?:hob|stove)|over (?:a )?(?:low|medium|high|moderate|gentle)[\w -]*heat)\b/i.test(str)) place = 'hob';
   }
-  return out;
+  return Object.assign(out, { skipped }); // skipped: times taken to belong to another step ("every 20 minutes")
 }
 
 // Steps short and alike enough to be one for the planner: hob steps that follow each other and both need the cook, or don't.
@@ -227,8 +230,8 @@ export function merge(list) {
     if (l && l.use && s.use && s.kind === 'hob' && l.kind === 'hob' && !!l.hands === !!s.hands && l.min !== null && s.min !== null) {
       const max = (l.max ?? l.min) + (s.max ?? s.min);
       l.min += s.min; if (max > l.min) l.max = max; else delete l.max;
-      l.why = [...new Set([...l.why, ...s.why])]; l.texts.push(s.text);
-    } else out.push({ ...s, why: [...s.why], texts: [s.text] });
+      l.why = [...new Set([...l.why, ...s.why])]; l.parts.push({ text: s.text, mark: s.mark });
+    } else out.push({ ...s, why: [...s.why], parts: [{ text: s.text, mark: s.mark }] });
   }
   return out;
 }

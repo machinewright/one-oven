@@ -2,6 +2,7 @@
 import { EXAMPLE, toProblem } from './src/example.js';
 import { clean } from './src/menu.js';
 import { makeCook } from './cook.js';
+import { makePaste } from './paste.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -536,4 +537,12 @@ addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
 addEventListener('hashchange', () => { if (fromHash() && !live.active()) location.reload(); }); // a link pasted into the open page
 renderOthers();
+makePaste({
+  $, esc, dur, kinds: KINDS, unit: () => menu.unit, toInputT, fromInputT,
+  add: (d) => {
+    menu.dishes.push(d); delete menu.source;
+    openDishes.add(menu.dishes.length - 1); renderDishes(); changed(0);
+    const el = $('#dishes .dish:last-child'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.querySelector('summary').focus({ preventScroll: true });
+  },
+});
 renderSettings(); bindSettings(); renderDishes(); bindDishes(); if (!live.resume()) run();
