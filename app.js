@@ -140,23 +140,27 @@ function stepHTML(s, k, last) {
   const kind = s.kind ?? 'other';
   const id = (x) => `${x}-${Math.random().toString(36).slice(2, 8)}`;
   const tId = id('t'), mId = id('m'), xId = id('x');
-  return `<li class="step" data-k="${k}">
+  const rare = s.max || s.wait || openRare.has(s);
+  return `<li class="step st-${kind}" data-k="${k}">
     <div class="srow">
       <select class="f-kind" aria-label="Where">${KINDS.map(([v, l]) => `<option value="${v}"${v === kind ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <span class="fld"><input id="${mId}" class="f-min" type="number" min="5" max="900" step="5" inputmode="numeric" value="${esc(s.min)}" aria-label="Minutes"></span>
-      <span class="fld"><label for="${xId}">to</label><input id="${xId}" class="f-max" type="number" min="5" max="900" step="5" inputmode="numeric" value="${esc(s.max ?? '')}" placeholder="max" title="Optional: if this step can take longer (a turkey can rest 30 to 90 minutes), the longest it can take"><span class="unit">min</span></span>
-      ${kind === 'oven' ? `<span class="fld"><label for="${tId}">at</label><input id="${tId}" class="f-temp" type="number" min="50" max="550" step="5" inputmode="numeric" value="${toInputT(Array.isArray(s.temp) ? s.temp[0] : s.temp ?? 180)}"><span class="unit">°${F() ? 'F' : 'C'}</span></span>
-        <select class="f-shelves" aria-label="Shelves it takes">${[1, 2, 3].map((n) => `<option value="${n}"${(s.shelves ?? 1) === n ? ' selected' : ''}>${n} shelf${n > 1 ? 's' : ''}</option>`).join('').replace(/shelfs/g, 'shelves')}</select>` : ''}
+      ${kind === 'oven' ? `<span class="fld"><label for="${tId}">at</label><input id="${tId}" class="f-temp" type="number" min="50" max="550" step="5" inputmode="numeric" value="${toInputT(Array.isArray(s.temp) ? s.temp[0] : s.temp ?? 180)}"><span class="unit">°${F() ? 'F' : 'C'}</span></span>` : ''}
+      <span class="fld"><label for="${mId}">for</label><input id="${mId}" class="f-min" type="number" min="5" max="900" step="5" inputmode="numeric" value="${esc(s.min)}"><span class="unit">min</span></span>
+      ${kind === 'oven' ? `<span class="fld">on <select class="f-shelves" aria-label="Shelves it takes">${[1, 2, 3].map((n) => `<option value="${n}"${(s.shelves ?? 1) === n ? ' selected' : ''}>${n} ${n > 1 ? 'shelves' : 'shelf'}</option>`).join('')}</select></span>` : ''}
       ${kind === 'hob' ? `<label class="chk"><input class="f-hands" type="checkbox"${s.hands ? ' checked' : ''}> needs you</label>` : ''}
       <button class="icon f-del" type="button" aria-label="Remove this step" title="Remove this step">×</button>
     </div>
     <div class="srow sub">
-      <input class="f-label" type="text" maxlength="80" value="${esc(s.label ?? '')}" placeholder="note, e.g. foil off" aria-label="Note for this step">
-      ${last ? '' : `<label class="fld">Pause before the next step <select class="f-wait">${opts(withCur(WAITS, s.wait ?? 0), s.wait ?? 0, (v) => (v ? `up to ${v} min` : 'none'))}</select></label>`}
+      <input class="f-label" type="text" maxlength="80" value="${esc(s.label ?? '')}" placeholder="add a note, e.g. foil off" aria-label="Note for this step">
+      <details class="rare"${rare ? ' open' : ''}><summary>${last ? 'Can it take longer?' : 'Longer, or a pause after?'}</summary>
+        <div class="srow"><span class="fld"><label for="${xId}">It can take up to</label><input id="${xId}" class="f-max" type="number" min="5" max="900" step="5" inputmode="numeric" value="${esc(s.max ?? '')}" title="Optional: if this step can take longer (a turkey can rest 30 to 90 minutes), the longest it can take"><span class="unit">min</span></span>
+        ${last ? '' : `<label class="fld">Pause before the next step <select class="f-wait">${opts(withCur(WAITS, s.wait ?? 0), s.wait ?? 0, (v) => (v ? `up to ${v} min` : 'none'))}</select></label>`}</div>
+      </details>
     </div>
   </li>`;
 }
 
+const openRare = new WeakSet(); // steps whose rarer settings were unfolded
 const openDishes = new Set();
 function summaryHTML(d) {
   const steps = d.steps.map((s) => {
@@ -210,7 +214,7 @@ function renderDishes() {
 function bindDishes() {
   const root = $('#dishes');
   const where = (el) => {
-    const dEl = el.closest('.dish'); if (!dEl || el.closest('summary')) return {};
+    const dEl = el.closest('.dish'); if (!dEl || el.closest('.dish > summary')) return {};
     const d = menu.dishes[+dEl.dataset.i];
     const sEl = el.closest('.step');
     return { d, dEl, s: sEl ? d.steps[+sEl.dataset.k] : null, k: sEl ? +sEl.dataset.k : -1 };
@@ -254,7 +258,9 @@ function bindDishes() {
   root.addEventListener('input', (e) => { if (e.target.matches('input[type=text], input[type=number]')) onField(e); });
   root.addEventListener('change', (e) => { if (!e.target.matches('input[type=text]')) onField(e); });
   root.addEventListener('toggle', (e) => {
-    const el = e.target; if (!el.matches('details.dish')) return;
+    const el = e.target;
+    if (el.matches('details.rare')) { const { s } = where(el); if (s) { if (el.open) openRare.add(s); else openRare.delete(s); } return; }
+    if (!el.matches('details.dish')) return;
     if (el.open) openDishes.add(+el.dataset.i); else openDishes.delete(+el.dataset.i);
   }, true);
   root.addEventListener('click', (e) => {

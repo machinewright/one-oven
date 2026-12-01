@@ -2,7 +2,7 @@
 // fails, or takes too long, does the saved copy answer. A copy is saved only if every file has the hash listed here, so
 // half a deploy is never kept. FILES is written by scripts/stamp.js and checked by test/offline.test.js.
 const FILES = {
-  "app.js": "fe92919efc3f68f28efaaaf7a62e1440410559cdf80d8c33c714372465c75114",
+  "app.js": "d0c697c5f4ac9d894f5a96ece1c304980da754e642c0f7376454ba04f8b92f3c",
   "cook.js": "48e74150fb1fb8f8af4bba2a76cfbf06e4f7e2ea6bc174c67e2c3696e2fc66aa",
   "fonts/bricolage-grotesque-latin-opsz-normal.woff2": "a79fdb52d4a5c76552452f69202add96e287401fff03d3e8c0e38b4dcb5a99cd",
   "fonts/inter-latin-wght-normal.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
@@ -18,7 +18,7 @@ const FILES = {
   "src/menu.js": "328ab1438c092ee5b57b83132cdb27a9767941047beb385cdf3d6c949b82970c",
   "src/plan.js": "31930e915d1dfbe7cd8031fe107587fea6e077d53ffefab1891c3e11e1a7e2c3",
   "src/recipe.js": "d64ed8cba0cdcb23b10923bf435d4d792fa01069973f748b684143325e84aa07",
-  "style.css": "8306f5bb8dd5a7fac44560047d449e1e8761aea9205ae7bdde9f33f8b2c8c4b3",
+  "style.css": "5f8782d17b2340f2c7672c5178793541bebff9370f5e28fa6baa2631a5244d94",
   "worker.js": "24b3473df0d5b407567a5017df7c8725ca818c48fd5f0de5fa5820c85278df5f"
 };
 const PREFIX = 'one-oven-'; // caches belong to the whole machinewright.github.io: only touch our own
