@@ -332,10 +332,10 @@ input[type=time] { min-width: 7.5em; }
   .item { width: min(84px, 100% / min(3, var(--in, 1))); font-size: 0.75rem; } .item .art { max-width: 58px; }
   .hob { border-top: 1px solid rgb(255 255 255 / .12); padding: 8px 16px 0; margin: 0; } .z-hob { min-height: 122px; }
   .rings { left: 26px; right: 26px; }
-  .scrub { display: flex; align-items: center; position: sticky; bottom: 0; z-index: 6; background: var(--wall2); margin: 0 -16px; padding: 8px 14px; gap: 10px; } #play { flex: none; min-width: 0; padding: 12px 16px; } #when { display: block; font: 800 1.5rem/1 var(--fun); color: var(--butter); min-width: 3.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .scrub { display: flex; flex-wrap: wrap; align-items: center; position: sticky; bottom: 0; z-index: 6; background: var(--wall2); margin: 0 -16px; padding: 8px 14px; gap: 10px; } #play { flex: none; min-width: 0; padding: 12px 16px; } #when { display: block; font: 800 1.25rem/1 var(--fun); color: var(--butter); min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; }
   .chart { margin-top: 10px; }
   .caption { width: auto; max-height: none; height: 10.5rem; margin: 4px 16px 14px; justify-self: stretch; align-self: start; }
-  #at { margin: 0; width: auto; flex: 1; min-width: 0; }
+  #at { margin: 0; width: auto; flex: 1 1 90px; min-width: 0; }
     .chartin { padding-right: 14px; } .crow.overlay { right: 14px; } .cname { flex-basis: 5.75rem; font-size: 0.75rem; } .tick.half { display: none; }
   .srow .f-kind { max-width: none; flex: 1 1 100%; }
   .live { padding: 6px 16px 18px; margin: 12px -8px 0; border-radius: 14px; }
