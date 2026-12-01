@@ -269,7 +269,7 @@ export function makeCook(app) {
     }
     $('#verdict').innerHTML = (() => { const c = comps({ plan: ses.plan, shift: ses.shift }); return c.length ? `<p class="verdict warn">This plan's compromises:</p><ul class="comp">${c.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''; })();
     const clk = new Date(realNow());
-    app.scene.show(ses.menu, liveAt(ses, now), clk.getHours() * 60 + clk.getMinutes());
+    app.scene.show(ses.menu, liveAt(ses, now), clk.getHours() * 60 + clk.getMinutes(), { fixed: true });
     app.renderChart({ ...ses.plan, nowAt: (realNow() - ses.base) / MS });
   }
   const pad = (t) => t.padStart(5, '0');

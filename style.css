@@ -33,45 +33,53 @@ p { margin: 0 0 1.05em; }
 .byline { margin: 0; font-size: 0.84375rem; color: #cfe0cf; }
 .say { padding: clamp(1.4rem, 4vw, 2.8rem) 0 0; }
 .say p { margin: 0; }
-.say .big { font: 800 clamp(2.6rem, 8.2vw, 6.25rem)/1 var(--fun); letter-spacing: -0.035em; color: var(--cream); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .22em; }
+.say .big { font: 800 clamp(2.9rem, 7.2vw, 5.5rem)/1 var(--fun); letter-spacing: -0.035em; color: var(--cream); display: flex; flex-wrap: wrap; align-items: center; gap: 0 .22em; }
 .say input, .say select { font: inherit; color: var(--butter); background: transparent; border: 0; border-bottom: 2px dashed rgb(255 206 84 / .6); border-radius: 0; padding: 0 2px; min-width: 0; color-scheme: dark; }
 .say input:hover, .say select:hover { border-bottom-style: solid; border-color: var(--butter); }
 .say select option { color: var(--ink); background: #fff; }
 .say .big input { letter-spacing: inherit; border-bottom-width: 5px; line-height: 1; }
 .say .big input::-webkit-calendar-picker-indicator { width: .5em; height: .5em; margin: 0; padding: 0; opacity: .75; cursor: pointer; }
 .say .more { font: 400 1.0625rem/2 var(--sans); margin-top: .9rem; color: #dbe8d8; }
+.say .more:not(.first) { margin-top: 0; }
 .say .more input[type=number] { width: 2.7em; font-weight: 650; }
 .say .more input[type=time], .say .more select { font-weight: 650; }
-.say .bit { white-space: nowrap; margin-left: .9em; }
+.say .bit { white-space: nowrap; margin-right: .9em; }
 .say .chk input { accent-color: var(--butter); width: 17px; height: 17px; }
 .answer { padding: 1.2rem 0 0; max-width: 60rem; }
 .answer #status { color: #cfe0cf; margin: 0; min-height: 1.3em; }
-.verdict { font: 750 clamp(1.5rem, 3.2vw, 2.1rem)/1.2 var(--fun); margin: 0 0 .3em; letter-spacing: -0.01em; }
+.verdict { font: 750 clamp(1.5rem, 3vw, 1.95rem)/1.15 var(--fun); margin: 0 0 .3em; letter-spacing: -0.01em; }
 .verdict.good, .verdict.warn { color: var(--butter); }
 .kitchen .bad { color: #ffc9b5; font-weight: 600; }
 .bad { color: #a3271f; }
 .comp { margin: 0 0 1em; padding-left: 1.2em; }
 .comp li { margin: 0 0 .4em; }
+.kitchen #verdict > .comp { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 10px; }
+.kitchen #verdict > .comp li { background: var(--butter); color: #1c2622; padding: 10px 14px 12px; margin: 0; border-radius: 3px; font-size: 0.875rem; line-height: 1.4; }
+.vh { padding-top: 1.6rem; }
+.vh .note { margin: .5em 0 0; }
 .facts { margin: 0; color: #e8eeda; }
 .facts strong { color: #fff; }
 .kitchen .answer .note { color: #cfe0cf; margin: .5em 0 0; }
 
 /* ---- the drawing */
 .stage { --counter: #f2dfba; --cabinet: #16655a; position: relative; display: grid; margin-top: 1.6rem;
-  grid-template: "todo clock ready" minmax(168px, auto) "hands hob rest" 118px "cabl oven cabr" 292px / minmax(0, 1fr) minmax(330px, 400px) minmax(0, 1fr); }
+  grid-template: "todo clock ready" minmax(140px, auto) "hands hob rest" minmax(9.1rem, auto) "cabl oven cabr" 16.1rem / minmax(0, 1fr) minmax(330px, 400px) minmax(0, 1fr); }
 .spot { min-width: 0; display: flex; flex-direction: column; position: relative; }
 .spot h3 { font: 650 0.8125rem/1.2 var(--sans); margin: 0; color: #cfe0cf; padding: 0 4px; }
 .s-todo { grid-area: todo; } .s-ready { grid-area: ready; } .s-hands { grid-area: hands; } .s-rest { grid-area: rest; }
-.s-todo, .s-ready { justify-content: flex-end; margin: 0 26px 34px; }
-.s-todo .zone, .s-ready .zone { border-bottom: 11px solid var(--wood); border-radius: 0 0 3px 3px; box-shadow: 0 5px 0 -1px rgb(0 0 0 / .18); padding: 0 8px; min-height: 92px; }
+.s-todo, .s-ready { justify-content: flex-end; margin: 0 12px 10px; }
+.s-todo .zone, .s-ready .zone { border-bottom: 11px solid var(--wood); border-radius: 0 0 3px 3px; box-shadow: 0 5px 0 -1px rgb(0 0 0 / .18); padding: 0; }
 .s-ready .zone { border-bottom-color: var(--butter); }
 .s-todo h3, .s-ready h3 { order: 2; padding-top: 9px; }
 .s-hands, .s-rest { justify-content: flex-end; }
-.s-hands .zone, .s-rest .zone { padding: 0 30px; min-height: 84px; }
-.s-hands h3, .s-rest h3 { position: absolute; left: 22px; bottom: -38px; z-index: 2; color: #d9eadb; }
-.s-hands::after, .s-rest::after { content: ''; display: block; height: 15px; background: var(--counter); border-radius: 3px 0 0 3px; box-shadow: 0 3px 0 rgb(0 0 0 / .18); }
-.s-rest::after { border-radius: 0 3px 3px 0; }
-.zone { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 4px 2px; }
+.s-hands .zone, .s-rest .zone { padding: 0 12px; }
+.s-hands h3, .s-rest h3 { padding: 8px 12px 0; margin-bottom: auto; color: #d9eadb; }
+.s-hands .zone, .s-rest .zone { border-bottom: 15px solid var(--counter); }
+.s-hands, .s-rest, .hob { background: repeating-linear-gradient(90deg, rgb(255 255 255 / .055) 0 1.5px, transparent 1.5px 36px), repeating-linear-gradient(0deg, rgb(255 255 255 / .055) 0 1.5px, transparent 1.5px 36px); }
+.zone { display: flex; flex-wrap: wrap; align-items: flex-end; align-content: flex-end; justify-content: center; gap: 4px 0; }
+/* the shelves have room for every dish from the start, so nothing jumps when they move */
+.stage { --lines: var(--wide, 1); }
+.s-todo .zone, .s-ready .zone { min-height: calc(var(--lines) * 96px); }
 .cab { background: var(--cabinet); display: flex; gap: 3px; padding: 3px 0 0; border-bottom: 18px solid #08322d; }
 .cabl { grid-area: cabl; } .cabr { grid-area: cabr; }
 .cab i { flex: 1; background: #19705f; position: relative; margin-top: 34px; border-radius: 4px; box-shadow: inset 0 0 0 8px #16655a, inset 0 0 0 10px #12584d; }
@@ -102,16 +110,20 @@ p { margin: 0 0 1.05em; }
 .racks i { border-bottom: 2px solid rgb(255 241 214 / .28); }
 .z-oven { align-items: stretch; justify-content: stretch; gap: 0; grid-template-columns: minmax(0, 1fr); }
 
-.item { font: 600 0.78125rem/1.2 var(--sans); color: inherit; background: none; border: 0; padding: 2px 2px 0; border-radius: 8px; width: 92px; min-width: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; position: relative; }
+.item { font: 600 0.8125rem/1.2 var(--sans); color: inherit; background: none; border: 0; padding: 2px 2px 0; border-radius: 8px; width: min(112px, 100% / var(--in, 1)); flex: none; min-width: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; position: relative; }
 .item:hover { background: none; } .item:hover .nm { text-decoration: underline; }
-.item .art { width: 100%; max-width: 84px; height: auto; display: block; overflow: visible; }
-.item .nm { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; text-align: center; order: -1; }
-.item.out { opacity: .6; } .item.out .nm { text-decoration: line-through; }
-.z-hob .item { width: auto; } 
+.item .art { width: 100%; max-width: 106px; height: auto; display: block; overflow: visible; }
+.item .nm { background: var(--wall); border-radius: 4px; padding: 0 3px; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; hyphens: auto; text-align: center; order: -1; }
+.item.crowd { font-size: 0.71875rem; }
+.buttons + .note, .paste + .note { margin-top: 14px; }
+.stage.many .item { width: 40px; } .stage.many .spot .nm { font-size: 0; }
+.item:disabled { opacity: 1; cursor: default; }
+.item.out, .item.out:disabled { opacity: .6; } .item.out .nm { text-decoration: line-through; }
+.z-hob .item { width: auto; padding-bottom: 8px; }
 .z-oven .item { width: auto; flex-direction: row; justify-content: center; gap: 12px; padding: 0 0 1px; color: #fff; align-items: flex-end; min-height: 0; overflow: hidden; }
 .z-oven .item .art { width: auto; height: 100%; max-width: 52%; max-height: 108px; flex: none; }
-.z-oven .item .nm { order: 0; text-align: left; align-self: center; font-size: 0.875rem; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
-.item.busy::after { content: 'stay with it'; font: 650 0.6875rem/1 var(--sans); position: absolute; bottom: 12px; background: var(--butter); color: #1c2622; padding: 3px 5px; border-radius: 4px; white-space: nowrap; }
+.z-oven .item .nm { order: 0; background: none; text-align: left; align-self: center; font-size: 0.875rem; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.item.busy::after { content: 'stay with it'; font: 650 0.6875rem/1 var(--sans); order: -2; margin-bottom: 2px; background: var(--butter); color: #1c2622; padding: 3px 5px; border-radius: 4px; white-space: nowrap; }
 .s-hands .item.busy::after { content: none; }
 .s-hands .zone .item { z-index: 1; }
 .art { --raw: #f0d3ae; --done: #a8561b; --c2: #fff; fill: none; }
@@ -128,14 +140,15 @@ p { margin: 0 0 1.05em; }
 .a-fish { --raw: #f5a58b; --done: #d9805c; } .a-sauce { --raw: #9c5a2b; --done: #7a3f18; } .a-bowl { --raw: #e6c46a; --done: #b98932; }
 
 /* ---- the day */
-.scrub { display: grid; grid-template-columns: 9.4rem minmax(0, 1fr); gap: 10px 0; margin-top: 1.3rem; align-items: start; }
+.scrub { display: grid; grid-template-columns: 9.4rem minmax(0, 1fr); gap: 10px 0; margin: 1rem 0 .4rem; align-items: center; }
 #play { justify-self: start; background: var(--butter); border-color: var(--butter); color: #1c2622; font: 700 1rem/1.2 var(--fun); padding: 12px 16px; min-width: 8.2rem; border-radius: 999px; }
 #play:hover { background: #ffdf8d; }
-.caption { min-height: 6.2rem; display: flex; gap: 18px; align-items: baseline; font-size: 1.0625rem; line-height: 1.4; }
-.caption .clk { font: 800 clamp(2.2rem, 5vw, 3.2rem)/1 var(--fun); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--butter); }
-.caption ul { list-style: none; margin: 0; padding: 0; } .caption .nx { color: #cfe0cf; }
-.caption .note { color: #cfe0cf; } .caption .temp { display: list-item; color: #ffc08f; }
-#at { grid-column: 2; width: calc(100% - 22px + 22px); margin: 0 0 0 -11px; accent-color: var(--butter); height: 32px; cursor: grab; padding: 0; }
+.caption { grid-area: cabl; align-self: center; justify-self: center; z-index: 2; width: calc(100% - 56px); max-height: calc(100% - 66px); margin-top: 16px; overflow: auto; background: var(--paper); color: var(--ink); padding: 14px 18px 16px; border-radius: 3px; box-shadow: 0 2px 0 rgb(0 0 0 / .25); transform: rotate(-.8deg); font-size: 1rem; line-height: 1.35; position: relative; }
+.caption .clk { font: 800 2.75rem/1 var(--fun); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; display: block; margin: 0 0 6px; }
+.caption ul { list-style: none; margin: 0; padding: 0; } .caption li { margin: 0 0 3px; } .caption .nx { color: var(--muted); }
+.caption .temp { display: list-item; color: #a3271f; }
+#when { display: none; }
+#at { grid-column: 2; width: 100%; margin: 0 0 0 -11px; accent-color: var(--butter); height: 32px; cursor: grab; padding: 0; }
 .chart { overflow-x: auto; margin: 0 0 .6em; }
 .chartin { position: relative; padding-right: 22px; }
 .crow { display: flex; align-items: center; height: 1.5rem; margin: 3px 0; }
@@ -242,7 +255,7 @@ input[type=time] { min-width: 7.5em; }
 .prose h2 { font: 800 1.75rem/1.2 var(--fun); letter-spacing: -0.015em; margin: 2em 0 .5em; }
 
 /* ---- cooking along */
-.cooking :is(.say, .dek, .dishcol, .prose, #print, #share, #cook, #cookstart, .cookhint, #sharemsg, #source, #scrub, .legend) { display: none !important; }
+.cooking :is(.say, .dek, .dishcol, .prose, #print, #share, #cook, #cookstart, .cookhint, #sharemsg, #source, #scrub, #caption, .legend) { display: none !important; }
 .cooking .below { display: block; max-width: 760px; margin: 0 auto; padding: 2.4rem 20px 4rem; }
 .cooking .ticket { position: static; }
 .live { font: 400 1.0625rem/1.5 var(--sans); background: var(--paper); color: var(--ink); border-radius: 18px; padding: 10px 24px 22px; margin-top: 18px; }
@@ -304,32 +317,42 @@ input[type=time] { min-width: 7.5em; }
 }
 @media (max-width: 760px) {
   .kitchen { padding-left: 16px; padding-right: 16px; }
-  .stage { grid-template: "todo ready" auto "hands rest" auto "hob hob" auto "oven oven" 300px / minmax(0, 1fr) minmax(0, 1fr); margin: 1.3rem -16px 0; }
-  .stage.two { grid-template: "todo ready" auto "hands rest" auto "hob hob" auto "oven oven" 290px "cabr cabr" 220px / minmax(0, 1fr) minmax(0, 1fr); }
+  .stage { grid-template: "cabl cabl" auto "todo ready" auto "hands rest" auto "hob hob" auto "oven oven" 16.4rem / minmax(0, 1fr) minmax(0, 1fr); margin: 1.3rem -16px 0; }
+  .stage.two { grid-template: "cabl cabl" auto "todo ready" auto "hands rest" auto "hob hob" auto "oven oven" 18rem "cabr cabr" 14rem / minmax(0, 1fr) minmax(0, 1fr); }
   .ovenbox[data-oven="1"] { margin: 0; }
   .wallclock, .cab { display: none; }
   .s-todo, .s-ready { margin: 0 8px 16px; }
-  .s-todo .zone, .s-ready .zone, .s-hands .zone, .s-rest .zone { padding: 0; min-height: 70px; }
-  .s-hands h3, .s-rest h3 { position: static; order: 2; padding: 6px 10px 12px; }
-  .item { width: 84px; } .item .art { max-width: 62px; }
-  .hob { border-top: 1px solid rgb(255 255 255 / .12); padding: 8px 16px 0; margin: 0; } .z-hob { min-height: 84px; }
+  .s-todo .zone, .s-ready .zone, .s-hands .zone, .s-rest .zone { padding: 0; }
+  .stage { --lines: var(--narrow, 1); } .s-todo .zone, .s-ready .zone { min-height: calc(var(--lines) * 76px); } .s-hands .zone, .s-rest .zone { min-height: 84px; }
+  .s-hands .zone, .s-rest .zone { border-bottom-width: 9px; } .s-hands, .s-rest { background: none; }
+  .s-hands h3, .s-rest h3 { order: 2; margin: 0; padding: 6px 10px 12px; }
+  .item { width: min(84px, 100% / min(3, var(--in, 1))); font-size: 0.75rem; } .item .art { max-width: 58px; }
+  .hob { border-top: 1px solid rgb(255 255 255 / .12); padding: 8px 16px 0; margin: 0; } .z-hob { min-height: 122px; }
   .rings { left: 26px; right: 26px; }
-  .scrub, #at { grid-template-columns: minmax(0, 1fr); grid-column: auto; }
-  .scrub { display: flex; flex-direction: column; align-items: stretch; }
-  .scrub .caption { order: -2; min-height: 7.4rem; } #play { width: auto; }
-  #at { margin: 0 0 0 calc(5.75rem - 11px); width: calc(100% - 5.75rem - 14px + 22px); }
-  .say .bit { margin-left: 0; margin-right: .9em; }
-  .chartin { padding-right: 14px; } .crow.overlay { right: 14px; } .cname { flex-basis: 5.75rem; font-size: 0.75rem; } .tick.half { display: none; }
+  .scrub { display: flex; align-items: center; position: sticky; bottom: 0; z-index: 6; background: var(--wall2); margin: 0 -16px; padding: 8px 14px; gap: 10px; } #play { flex: none; min-width: 0; padding: 12px 16px; } #when { display: block; font: 800 1.5rem/1 var(--fun); color: var(--butter); min-width: 3.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .chart { margin-top: 10px; }
+  .caption { width: auto; max-height: none; height: 10.5rem; margin: 4px 16px 14px; justify-self: stretch; align-self: start; }
+  #at { margin: 0; width: auto; flex: 1; min-width: 0; }
+    .chartin { padding-right: 14px; } .crow.overlay { right: 14px; } .cname { flex-basis: 5.75rem; font-size: 0.75rem; } .tick.half { display: none; }
   .srow .f-kind { max-width: none; flex: 1 1 100%; }
   .live { padding: 6px 16px 18px; margin: 12px -8px 0; border-radius: 14px; }
   .below { padding-top: 2.4rem; gap: 40px; }
 }
 @media (min-width: 1000px) {
-  .cooking .kitchen { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 1.25fr); gap: 0 34px; align-items: start; padding-left: max(20px, calc(50vw - 700px)); padding-right: max(20px, calc(50vw - 700px)); }
+  body:not(.cooking) .kitchen { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 32px; }
+  body:not(.cooking) .kitchen > * { grid-column: 1 / -1; min-width: 0; }
+  body:not(.cooking) .kitchen > .say { grid-column: 1; } body:not(.cooking) :is(.answer, #verdict) { display: contents; }
+  body:not(.cooking) .kitchen > .answer > * { grid-column: 1 / -1; }
+  body:not(.cooking) :is(.vh, #verdict > .bad, #verdict > p) { grid-column: 2; grid-row: 2; align-self: end; } body:not(.cooking) .kitchen > .top { grid-row: 1; } body:not(.cooking) .kitchen #status { grid-column: 1 / -1 !important; grid-row: 1; justify-self: center; align-self: end; pointer-events: none; }
+  body:not(.cooking) .say { grid-row: 2; }
+  body:not(.cooking) #verdict > .comp { grid-column: 1 / -1; }
+  .cooking .kitchen { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(0, 1.55fr); gap: 0 30px; align-items: start; padding-left: max(20px, calc(50vw - 700px)); padding-right: max(20px, calc(50vw - 700px)); }
   .cooking .top, .cooking .answer, .cooking .day { grid-column: 1 / -1; }
-  .cooking .live { grid-column: 1; } .cooking .stage { grid-column: 2; margin-top: 18px; position: sticky; top: 10px; }
+  .cooking .live { grid-column: 1; } .cooking .scene { grid-column: 2; position: sticky; top: 10px; } .cooking .stage { margin-top: 18px; }
   .cooking .answer { grid-row: 3; }
-  .cooking .stage { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px) minmax(0, 1fr); }
+  .cooking .stage { grid-template-columns: minmax(0, 1fr) minmax(230px, 270px) minmax(0, 1fr); --lines: var(--narrow); }
+  .cooking .item { width: min(112px, 100% / min(3, var(--in, 1))); font-size: 0.75rem; }
+  .cooking :is(.z-oven, .z-hob) .item { width: auto; } .cooking :is(.s-todo, .s-ready) { margin: 0 4px 10px; }
   .cooking .day { margin-top: 1.4rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

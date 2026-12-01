@@ -459,13 +459,15 @@ function render(r, snap) {
   const changes = r.sched.reduce((a, runs) => a + Math.max(0, runs.length - 1), 0);
   const allStart = Math.min(...r.chosen.flatMap((o) => o.steps.map((s) => s.from)), firstOn);
   const head = comp.length
-    ? `<p class="verdict warn">It doesn't all fit as written. The plan below needs ${comp.length === 1 ? 'one compromise' : comp.length + ' compromises'}:</p><ul class="comp">${comp.map((c) => `<li>${c}</li>`).join('')}</ul>${snap.dishes.some((d) => d.top) ? '' : '<p class="note">Care more about one dish than the others? Open it and tick “matters most”.</p>'}`
-    : `<p class="verdict good">Everything fits, as written.</p>`;
+    ? `<p class="verdict warn">It doesn’t all fit: this plan makes ${comp.length === 1 ? 'one compromise' : comp.length + ' compromises'}.</p>`
+    : '<p class="verdict good">Everything fits, as written.</p>';
   say(`Plan updated: ${comp.length ? (comp.length === 1 ? 'needs one compromise' : `needs ${comp.length} compromises`) : 'everything fits'}${Number.isFinite(allStart) ? `, start at ${clock(allStart)}` : ''}.`);
   const facts = Number.isFinite(allStart) ? [`Start at <strong>${clock(allStart)}</strong>`] : [];
   if (Number.isFinite(firstOn)) facts.push(`oven on at <strong>${clock(firstOn)}</strong>`, changes ? `${changes} temperature change${changes > 1 ? 's' : ''}` : 'one temperature all day');
-  $('#verdict').innerHTML = head + (facts.length ? `<p class="facts">${facts.join(' · ')}</p>` : '') +
-    (r.proven ? '' : `<p class="note">There were too many possible plans to check them all, so this is the best one I found${comp.length ? '; a slightly gentler set of compromises may exist' : ''}. The same menu always gives the same plan.</p>`);
+  $('#verdict').innerHTML = `<div class="vh">${head}${facts.length ? `<p class="facts">${facts.join(' · ')}</p>` : ''}${
+    r.proven ? '' : `<p class="note">There were too many possible plans to check them all, so this is the best one I found${comp.length ? '; a slightly gentler set of compromises may exist' : ''}. The same menu always gives the same plan.</p>`}${
+    comp.length && !snap.dishes.some((d) => d.top) ? '<p class="note">Care more about one dish than the others? Open it and tick “matters most”.</p>' : ''}</div>${
+    comp.length ? `<ul class="comp">${comp.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}`;
   renderChart(r);
   const ev = events(r);
   const rest = longestBreak(r, ev.map((e) => e.t), lastP.S);
@@ -552,7 +554,7 @@ function pickDish(i) {
 }
 // nothing planned (yet): the dishes wait on the worktop, the oven is off
 function idle() {
-  stopPlaying(); day = null; at = null; $('#scrub').hidden = true;
+  stopPlaying(); day = null; at = null; $('#scrub').hidden = $('#caption').hidden = true;
   if (!lastP) lastP = { S: 0, ovens: menu.ovens };
   scene.show(menu, { dishes: menu.dishes.map((d, index) => ({ index, name: d.name, zone: d.off ? 'out' : 'todo', brown: 0 })), ovens: menu.ovens.map(() => 0) }, toMin(menu.serve));
 }
@@ -567,7 +569,7 @@ function setDay(r, ev) {
     was = got.map((g) => g.at); rows.push(got);
   }
   day = { r, ev, rows, t0, t1 };
-  $('#scrub').hidden = false;
+  $('#scrub').hidden = $('#caption').hidden = false;
   Object.assign($('#at'), { min: t0, max: t1 });
   // open on the fullest oven, unless a time had been chosen and is still in the plan
   let t = null;
@@ -582,6 +584,7 @@ function showAt(t) {
   const lines = (a) => a.map((e) => `<li class="${e.cls}">${e.text}</li>`).join('');
   const nextAll = next ? day.ev.filter((e) => e.t === next.t) : [];
   $('#caption').innerHTML = `<strong class="clk">${clock(at)}</strong>${now.length ? `<ul>${lines(now)}</ul>` : next ? `<div><span class="nx">Next, at ${clock(next.t)}</span><ul>${lines(nextAll)}</ul></div>` : '<div><span class="nx">That’s everything.</span></div>'}`;
+  $('#when').textContent = clock(at);
   const s = $('#at'); s.value = at;
   s.setAttribute('aria-valuetext', `${clock(at)}: ${$('#caption').querySelector('ul')?.innerText.trim().replace(/\n+/g, '; ') ?? ''}`.trim());
   placeHead();

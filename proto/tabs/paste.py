@@ -1,3 +1,4 @@
+import os
 # Paste a recipe, in a real browser: what's shown, corrected and added. Serve the repo on :8765.
 import json, random, sys
 from playwright.sync_api import sync_playwright
@@ -9,7 +10,7 @@ T = "Heat oven to 200C/180C fan/gas 6. Simmer the potatoes for 2 mins. Roast for
 with sync_playwright() as p:
   for bn in (sys.argv[1:] or ['chromium']):
     b = getattr(p, bn).launch(); print('==', bn); pg = b.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
-    pg.goto('http://127.0.0.1:8765/'); pg.click('#empty'); pg.click('#pastebtn')
+    pg.goto(os.environ.get('URL', 'http://127.0.0.1:8765/')); pg.click('#empty'); pg.click('#pastebtn')
     ok('panel opens, name focused', pg.evaluate("document.activeElement.id") == 'p-name')
     go = lambda: (pg.click('#pasteform button[type=submit]'), pg.wait_for_timeout(150))
     go(); ok('empty text: says so', 'Paste the recipe' in pg.inner_text('#p-out'))

@@ -1,7 +1,8 @@
 # What a cook's browser does on the day: reloads, two tabs, shared links. Serve the repo on :8765, then run this.
 import base64, datetime, json, sys
 from playwright.sync_api import sync_playwright
-URL = 'http://127.0.0.1:8765/'
+import os
+URL = os.environ.get('URL', 'http://127.0.0.1:8765/')
 bad = 0
 def ok(name, cond, extra=''):
     global bad

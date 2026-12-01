@@ -72,7 +72,7 @@ export function shelfRows(inside, n, before = new Map()) {
 function packed(inside) { const at = new Map(); let r = 0; for (const d of inside) { at.set(d.index, r); r += d.shelves; } return at; }
 
 // The longest stretch between two things on the list with nothing on the hob and nothing in your hands.
-// `times` = the slots at which the list has something to do. Null if there's none of 20 minutes or more.
+// `times` = the slots at which the list has something to do. Null if there's none of half an hour or more.
 export function longestBreak(r, times, end) {
   const ts = [...new Set(times)].filter((t) => t <= end).sort((a, b) => a - b);
   const busy = r.chosen.flatMap((o, i) => (o.dropped ? [] : o.steps.filter((_, k) => ['hob', 'prep'].includes(r.dishes[i].steps[k].kind) || r.dishes[i].steps[k].hands)));
@@ -80,7 +80,7 @@ export function longestBreak(r, times, end) {
   for (let i = 1; i < ts.length; i++) {
     const [from, to] = [ts[i - 1], ts[i]];
     if (busy.some((b) => b.from < to && b.to > from)) continue;
-    if (to - from >= 4 && (!best || to - from > best.to - best.from)) best = { from, to };
+    if (to - from >= 6 && (!best || to - from > best.to - best.from)) best = { from, to };
   }
   return best;
 }
@@ -89,11 +89,11 @@ export function longestBreak(r, times, end) {
 const TYPES = [
   ['sausages', /\bpigs? in|\bchipolata|^sausages?$|\bsausage rolls?\b/], ['balls', /\bstuffing|\bmeatball|\bfalafel|\bdressing\b/],
   ['sauce', /\bgravy|\bsauce|\bcustard|\bsoup|\bstock\b|\bjus\b/], ['muffin', /\byorkshire|\bmuffin|\bcupcake|\bpopover/],
-  ['pie', /\bpudding|\bcake|\bpie\b|\bpies\b|\btart|\bcrumble|\bcobbler|\bquiche|\bcheese\b|\bgratin|\blasagn|\bcasserole|\bmacaroni|\bbake\b|\bbrownie|\bdauphinoise/],
+  ['pie', /\bpudding|\bcake|\bpie\b|\bpies\b|\btart|\bcrumble|\bpavlova|\bmeringue|\bcheesecake|\bcobbler|\bquiche|\bcheese\b|\bgratin|\blasagn|\bcasserole|\bmacaroni|\bbake\b|\bbrownie|\bdauphinoise/],
   ['potatoes', /\bpotato|\broasties|\bspuds|\bchips\b|\bwedges|\bmash/], ['roots', /\bcarrot|\bparsnip|\bsquash|\bpumpkin|\bbeet|\bswede|\bturnip|\broot/],
   ['greens', /\bsprout|\bpeas?\b|\bbeans?\b|\bcabbage|\bbroccoli|\bkale|\bspinach|\bgreens|\basparagus|\bleek|\bcauliflower/],
   ['bird', /\bturkey|\bchicken|\bgoose|\bduck|\bcapon|\bpheasant|\bguinea/], ['fish', /\bfish|\bsalmon|\bcod\b|\btrout|\bsea ?bass|\bhaddock/],
-  ['bread', /\bbread|\brolls?\b|\bbuns?\b|\bfocaccia|\bloaf|\bciabatta|\bbaguette/],
+  ['bread', /\bbread|\brolls?\b|\bbuns?\b|\bfocaccia|\bloaf|\bsourdough|\bciabatta|\bbaguette/],
   ['joint', /\bbeef|\bham\b|\bgammon|\blamb|\bpork|\bjoint|\broast|\bbrisket|\brib|\bvenison|\bsausage/],
 ];
-export const dishType = (name) => { const n = String(name).toLowerCase(); return (TYPES.find(([, re]) => re.test(n)) ?? ['bowl'])[0]; };
+export const dishType = (name) => { const n = String(name).toLowerCase().split(/ with | and |,|&|\(/)[0]; return (TYPES.find(([, re]) => re.test(n)) ?? ['bowl'])[0]; };

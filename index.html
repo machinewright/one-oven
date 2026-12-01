@@ -27,7 +27,8 @@
 <section class="say widget no-print" aria-labelledby="h-kitchen">
   <h2 id="h-kitchen" class="sr-only">Your kitchen</h2>
   <p class="big"><label for="serve">Dinner’s at</label> <input id="serve" type="time" step="300" required></p>
-  <p class="more"><label for="from">The kitchen’s free from</label> <input id="from" type="time" step="300" required><span>.</span>
+  <p class="more first"><label for="from">The kitchen’s free from</label> <input id="from" type="time" step="300" required></p>
+  <p class="more">
     <span class="bit"><label for="shelves">Oven shelves:</label> <input id="shelves" type="number" min="1" max="6" inputmode="numeric"></span>
     <span class="bit"><label for="rings">Hob rings:</label> <input id="rings" type="number" min="0" max="8" inputmode="numeric"></span>
     <span class="bit"><label for="cooks">Cooks:</label> <input id="cooks" type="number" min="1" max="6" inputmode="numeric"></span>
@@ -46,14 +47,16 @@
   <div id="verdict"></div>
 </section>
 
-<div id="stage" class="stage no-print" role="group" aria-label="The kitchen at the chosen time"></div>
+<div class="scene">
+<div id="stage" class="stage no-print" role="group" aria-label="The kitchen at the chosen time"><div id="caption" class="caption"></div></div>
+<div id="scrub" class="scrub no-print">
+  <button id="play" type="button">Play the day</button>
+  <input id="at" type="range" min="0" max="1" value="0" step="1" aria-label="Time of day">
+  <span id="when" aria-hidden="true"></span>
+</div>
+</div>
 
 <section class="day" aria-label="The day">
-  <div id="scrub" class="scrub no-print">
-    <button id="play" type="button">Play the day</button>
-    <div id="caption" class="caption"></div>
-    <input id="at" type="range" min="0" max="1" value="0" step="1" aria-label="Time of day">
-  </div>
   <div id="chart" class="chart" aria-hidden="true"></div>
   <div class="legend no-print" aria-hidden="true">
     <span><i class="k-oven"></i>oven</span><span><i class="k-hob"></i>hob</span><span><i class="k-prep"></i>needs you</span>

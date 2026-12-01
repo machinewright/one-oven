@@ -42,17 +42,19 @@ export function makeScene({ $, esc, showT, pick }) {
     const two = menu.ovens.length > 1;
     const ovenHTML = (o) => `<div class="ovenbox" data-oven="${o}"><div class="panel">${DIAL}<span class="temp"><b></b><small></small></span></div>
       <div class="door"><span class="bar" aria-hidden="true"></span><div class="window"><div class="racks" aria-hidden="true"></div><div class="zone z-oven" data-zone="oven${o}"></div></div></div></div>`;
-    const zone = (z, title, cls = '') => `<section class="spot s-${z} ${cls}" aria-label="${title}"><h3>${title}</h3><div class="zone" data-zone="${z}"></div></section>`;
+    const zone = (z, title) => `<section class="spot s-${z}" aria-label="${title}"><h3>${title}</h3><div class="zone" data-zone="${z}"></div></section>`;
     root.classList.toggle('two', two);
+    const caption = $('#caption');
     root.innerHTML = `${zone('todo', 'Still to do')}
       <div class="wallclock" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="face" cx="60" cy="60" r="55"/>${[...Array(12)].map((_, i) => `<line class="mark" x1="60" y1="12" x2="60" y2="${i % 3 ? 17 : 22}" transform="rotate(${i * 30} 60 60)"/>`).join('')}<path class="hh" d="M60 64V32"/><path class="mh" d="M60 66V17"/><circle class="pin" cx="60" cy="60" r="4"/></svg></div>
-      ${zone('ready', 'Ready')}${zone('hands', 'In your hands', 'top')}
+      ${zone('ready', 'Ready')}${zone('hands', 'In your hands')}
       <section class="hob" aria-label="On the hob"><div class="rings" aria-hidden="true">${'<i></i>'.repeat(menu.rings)}</div><div class="zone z-hob" data-zone="hob" style="--rings:${Math.max(1, menu.rings)}"></div></section>
-      ${zone('rest', 'Resting or waiting', 'top')}
+      ${zone('rest', 'Resting or waiting')}
       <div class="cab cabl" aria-hidden="true"><i></i><i></i></div>
       ${ovenHTML(0)}
       ${two ? ovenHTML(1) : '<div class="cab cabr" aria-hidden="true"><i></i><i></i></div>'}`;
-    items.forEach((el, k) => { items.delete(k); });
+    root.append(caption);
+    items.clear();
   }
 
   function item(d) {
@@ -69,7 +71,7 @@ export function makeScene({ $, esc, showT, pick }) {
   }
 
   // state: what planAt / liveAt return. clockMin: minutes of the day, for the wall clock.
-  function show(menu, state, clockMin, { rows } = {}) {
+  function show(menu, state, clockMin, { rows, fixed = false } = {}) {
     build(menu);
     const focused = document.activeElement;
     const was = new Map();
@@ -80,11 +82,15 @@ export function makeScene({ $, esc, showT, pick }) {
       const el = item(d); seen.add(d.index);
       const zone = d.zone === 'out' ? 'todo' : d.zone, z = root.querySelector(`[data-zone="${zone}"]`) ?? root.querySelector('[data-zone="rest"]');
       if (el.parentElement !== z) z.append(el);
+      el.disabled = fixed;
       el.classList.toggle('out', d.zone === 'out'); el.classList.toggle('busy', !!d.hands);
       el.style.setProperty('--b', d.brown.toFixed(3));
       el.style.gridColumn = d.zone === 'hob' && d.rings > 1 ? `span ${Math.min(d.rings, Math.max(1, menu.rings))}` : '';
       el.style.gridRow = '';
     });
+    const n = state.dishes.length;
+    root.style.setProperty('--wide', Math.min(3, Math.max(1, Math.ceil(n / 6)))); root.style.setProperty('--narrow', Math.min(4, Math.max(1, Math.ceil(n / 3))));
+    root.classList.toggle('many', n > 18);
     items.forEach((el, k) => { if (!seen.has(k)) { el.remove(); items.delete(k); } });
     menu.ovens.forEach((o, n) => {
       const inside = state.dishes.filter((d) => d.zone === `oven${n}`).map((d) => ({ index: d.index, shelves: d.shelves }));
@@ -100,7 +106,11 @@ export function makeScene({ $, esc, showT, pick }) {
       box.querySelector('.temp b').textContent = temp ? showT(temp) : 'Off';
       box.querySelector('.temp small').textContent = `${menu.ovens.length > 1 ? (n ? 'second oven' : 'main oven') : ''}${temp && !inside.length ? `${menu.ovens.length > 1 ? ', ' : ''}on, empty` : ''}`;
     });
-    root.querySelectorAll('.spot').forEach((s) => s.classList.toggle('empty', !s.querySelector('.item')));
+    root.querySelectorAll('.spot').forEach((s) => {
+      const here = s.querySelectorAll('.item');
+      s.style.setProperty('--in', Math.min(6, Math.max(1, here.length)));
+      here.forEach((el) => el.classList.toggle('crowd', here.length > 3));
+    });
     root.querySelector('.rings').style.setProperty('--used', state.dishes.filter((d) => d.zone === 'hob').length);
     [...root.querySelectorAll('.rings i')].forEach((i, n) => i.classList.toggle('lit', n < state.dishes.filter((d) => d.zone === 'hob').reduce((a, d) => a + d.rings, 0)));
     root.querySelector('.hh').style.transform = `rotate(${clockMin / 2}deg)`;
