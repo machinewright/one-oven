@@ -36,6 +36,7 @@ test('planAt: every dish is where the plan has it, and nothing is drawn fuller t
         const want = at >= 0 ? { oven: `oven${o.steps[at].oven}`, hob: 'hob', prep: 'hands', rest: 'rest', other: 'rest' }[d.steps[at].kind]
           : t < o.steps[0].from ? 'todo' : t >= o.d ? 'ready' : 'rest';
         assert.equal(got, want, `menu ${n}, slot ${t}, dish ${i}`);
+        assert.equal(!!s.dishes[i].hands, at >= 0 && !!d.steps[at].hands);
         assert.ok(s.dishes[i].brown >= 0 && s.dishes[i].brown <= 1);
         seen++;
       });
@@ -59,6 +60,8 @@ test('shelfRows: tins stay put if they can; a big one gets shelves that touch; t
   assert.equal(a.at.get(1), 1);
   const b = shelfRows([{ index: 1, shelves: 1 }, { index: 2, shelves: 2 }], 3, new Map([[1, 1]])); // the middle one must move
   const rows = [b.at.get(1), b.at.get(2), b.at.get(2) + 1]; assert.deepEqual([...rows].sort(), [0, 1, 2]);
+  const e = shelfRows([{ index: 1, shelves: 1 }, { index: 2, shelves: 1 }], 2, new Map([[1, 0], [2, 0]])); // both remember the same shelf
+  assert.notEqual(e.at.get(1), e.at.get(2));
   const c = shelfRows([{ index: 1, shelves: 2 }, { index: 2, shelves: 2 }], 3); // ticked late on the day: more inside than fits
   assert.equal(c.rows, 4); assert.equal(new Set([c.at.get(1), c.at.get(2)]).size, 2);
 });
@@ -84,7 +87,7 @@ test('the break has nothing to do in it, nothing on the hob and nothing in your 
   const r = { dishes: [{ steps: [step('hob'), step('prep')] }, { steps: [step('oven')] }], chosen: [{ steps: [{ from: 10, to: 20 }, { from: 40, to: 50 }] }, { dropped: true, steps: [{ from: 20, to: 60 }] }] };
   assert.deepEqual(longestBreak(r, [0, 10, 20, 28, 40, 50, 58], 60), { from: 28, to: 40 });
   assert.equal(longestBreak(r, [10, 20, 25, 30, 35, 40, 50], 60), null);
-  assert.deepEqual(longestBreak(r, [0, 10, 70], 10), { from: 0, to: 10 }, 'not after dinner');
+  assert.deepEqual(longestBreak(r, [0, 10, 50, 80], 50), { from: 0, to: 10 }, 'not after dinner');
 });
 
 test('drawings', () => {
