@@ -85,6 +85,9 @@ export function longestBreak(r, times, end) {
   return best;
 }
 
+// Minutes of the day as a clock time, the way this browser's own time fields show it: 14:05 or 2:05 pm.
+export const clockText = (min, half) => { const m = ((Math.round(min) % 1440) + 1440) % 1440, h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return half ? `${h % 12 || 12}:${mm}\u00a0${h < 12 ? 'am' : 'pm'}` : `${h}:${mm}`; };
+
 // Which drawing suits a dish's name. Only a drawing: nothing is planned by it.
 const TYPES = [
   ['sausages', /\bpigs? in|\bchipolata|^sausages?$|\bsausage rolls?\b/], ['balls', /\bstuffing|\bmeatball|\bfalafel|\bdressing\b/],

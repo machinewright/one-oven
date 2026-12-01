@@ -2,7 +2,7 @@
 // The planning itself is in src/live.js (run in worker.js); this file only shows it.
 import { SLOT } from './src/plan.js';
 import { progress, setting } from './src/live.js';
-import { liveAt } from './src/kitchen.js';
+import { liveAt, clockText } from './src/kitchen.js';
 
 const STORE = 'oven-cook-v1';
 const MS = SLOT * 60000;
@@ -16,7 +16,7 @@ export function makeCook(app) {
   // ---- clock
   const realNow = () => Date.now() + (ses ? ses.offset : 0);
   const nowSlot = () => Math.floor((realNow() - ses.base) / MS);
-  const hhmm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const hhmm = (ms, half = app.half) => { const d = new Date(ms); return clockText(d.getHours() * 60 + d.getMinutes(), half); };
   const lateMin = (e) => (realNow() - ses.base - e.t * MS) / 60000;
   const snap = () => clone({ ticks: ses.ticks, longer: ses.longer, temps: ses.temps, stale: !!ses.stale });
   const inMin = (slot) => Math.round((ses.base + slot * MS - realNow()) / 60000);
@@ -186,7 +186,7 @@ export function makeCook(app) {
     const h = box.querySelector('#h-offer'); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     return true;
   }
-  const serveText = (shift) => hhmm(ses.base + (Math.floor(ses.before / SLOT) + shift) * MS);
+  const serveText = (shift, half) => hhmm(ses.base + (Math.floor(ses.before / SLOT) + shift) * MS, half);
   function comps(c) {
     app.use(ses, { ...c.plan, atShift: c.shift });
     const out = app.compromises({ lateAhead: [], ...c.plan }, ses.menu);
@@ -251,7 +251,7 @@ export function makeCook(app) {
       const what = s.label ? esc(s.label) : { oven: `in ${app.ovenName(p.oven)}`, hob: 'on the hob', prep: 'hands-on', rest: 'resting', other: 'waiting' }[s.kind];
       return `<li><span><strong>${esc(d.name)}</strong>: ${what}, <span class="note">${left > 0 ? `until ${app.clock(p.due)}` : left === 0 ? 'due now' : `was due at ${app.clock(p.due)}`}</span></span>${offer || waiting ? '' : `<span class="more">needs longer: ${[5, 10, 20].map((n) => `<button type="button" data-a="longer" data-i="${d.index}" data-s="${k}" data-n="${n}" aria-label="${esc(d.name)} needs ${n} more minutes">+${n}</button>`).join('')} min</span>`}</li>`;
     }).join('')}</ul>`;
-    if (!offer && !waiting) h += `<div class="buttons tools"><label class="fld">Dinner at another time <input id="newserve" type="time" step="300" value="${pad(serveText(ses.shift))}"></label><button type="button" data-a="move">Replan for this time</button></div>`;
+    if (!offer && !waiting) h += `<div class="buttons tools"><label class="fld">Dinner at another time <input id="newserve" type="time" step="300" value="${pad(serveText(ses.shift, false))}"></label><button type="button" data-a="move">Replan for this time</button></div>`;
     h += `<div class="buttons tools"><label class="chk"><input type="checkbox" data-a="sound"${ses.sound ? ' checked' : ''}> Beep when something is due${ses.sound && silent() ? ' <strong>(tap anywhere to let it sound)</strong>' : ''}</label><button type="button" data-a="stop">Stop cooking along</button></div>`;
     h += `<p class="note">Ticks within five minutes of the plan count as on time. Keep this page open: it can’t alert you once it’s closed, or while the phone is locked. ${ses.practice ? '' : `Your progress is kept if the page reloads${$('#offline').hidden ? ' (it needs a connection for that)' : ', even without a connection'}. `}Times are a plan, not proof that meat is cooked: use a thermometer.</p>`;
     const list = listHTML(evs);
@@ -332,7 +332,7 @@ export function makeCook(app) {
     }
     else if (a === 'move') {
       const v = $('#newserve').value; if (!v) return;
-      let min = toMin(v) - toMin(pad(serveText(ses.shift)));
+      let min = toMin(v) - toMin(pad(serveText(ses.shift, false)));
       if (min > 720) min -= 1440; if (min < -720) min += 1440;
       const shift = ses.shift + Math.round(min / SLOT);
       if (shift === ses.shift) { msg = 'That’s the time you already have.'; draw(); return; }

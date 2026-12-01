@@ -94,3 +94,8 @@ test('drawings', () => {
   for (const [n, t] of [['Turkey (5 kg)', 'bird'], ['Goose with chestnut stuffing', 'bird'], ['Pigs in blankets', 'sausages'], ['Bread sauce', 'sauce'], ['Yorkshire puddings', 'muffin'], ['Roast potatoes', 'potatoes'],
     ['Roast beef', 'joint'], ['Christmas pudding', 'pie'], ['Carrots and parsnips', 'roots'], ['Sprouts', 'greens'], ['Cauliflower cheese', 'pie'], ['', 'bowl'], ['Xyz', 'bowl']]) assert.equal(dishType(n), t, n);
 });
+
+test('clock times', async () => {
+  const { clockText } = await import('../src/kitchen.js');
+  for (const [m, a, b] of [[0, '0:00', '12:00 am'], [5, '0:05', '12:05 am'], [570, '9:30', '9:30 am'], [720, '12:00', '12:00 pm'], [845, '14:05', '2:05 pm'], [1439, '23:59', '11:59 pm'], [1440, '0:00', '12:00 am'], [-5, '23:55', '11:55 pm']]) { assert.equal(clockText(m, false), a); assert.equal(clockText(m, true).replace('\u00a0', ' '), b); }
+});

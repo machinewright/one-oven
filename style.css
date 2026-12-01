@@ -45,6 +45,9 @@ p { margin: 0 0 1.05em; }
 .say .more input[type=time], .say .more select { font-weight: 650; }
 .say .bit { white-space: nowrap; margin-right: .9em; }
 .say .chk input { accent-color: var(--butter); width: 17px; height: 17px; }
+.ex { margin: 1rem 0 0; } .kitchen .ex .link { color: var(--butter); font-weight: 650; } .cooking .ex { display: none; }
+.asticked { display: none; margin: 18px 0 0; color: #cfe0cf; font-weight: 650; } .cooking .asticked { display: block; } .cooking .stage { margin-top: 8px !important; }
+.h12 .steplist :is(time, .jump) { flex-basis: 4.7em; }
 .answer { padding: 1.2rem 0 0; max-width: 60rem; }
 .answer #status { color: #cfe0cf; margin: 0; min-height: 1.3em; }
 .verdict { font: 750 clamp(1.5rem, 3vw, 1.95rem)/1.15 var(--fun); margin: 0 0 .3em; letter-spacing: -0.01em; }
@@ -120,8 +123,8 @@ p { margin: 0 0 1.05em; }
 .item:disabled { opacity: 1; cursor: default; }
 .item.out, .item.out:disabled { opacity: .6; } .item.out .nm { text-decoration: line-through; }
 .z-hob .item { width: auto; padding-bottom: 8px; }
-.z-oven .item { width: auto; flex-direction: row; justify-content: center; gap: 12px; padding: 0 0 1px; color: #fff; align-items: flex-end; min-height: 0; overflow: hidden; }
-.z-oven .item .art { width: auto; height: 100%; max-width: 52%; max-height: 108px; flex: none; }
+.z-oven .item { width: auto; flex-direction: row; justify-content: flex-start; padding-left: 16% !important; gap: 12px; padding: 0 0 1px; color: #fff; align-items: flex-end; min-height: 0; overflow: hidden; }
+.z-oven .item .art { width: 26%; max-width: none; height: 100%; max-height: 108px; flex: none; }
 .z-oven .item .nm { order: 0; background: none; text-align: left; align-self: center; font-size: 0.875rem; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
 .item.busy::after { content: 'stay with it'; font: 650 0.6875rem/1 var(--sans); order: -2; margin-bottom: 2px; background: var(--butter); color: #1c2622; padding: 3px 5px; border-radius: 4px; white-space: nowrap; }
 .s-hands .item.busy::after { content: none; }
@@ -156,7 +159,7 @@ p { margin: 0 0 1.05em; }
 .ctrack { position: relative; flex: 1; height: 100%; min-width: 0; }
 .crow:not(.axis):not(.overlay) .ctrack { background: rgb(0 0 0 / .2); border-radius: 4px; }
 .crow.axis { height: 1.125rem; }
-.tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.75rem; color: #cfe0cf; }
+.tick { white-space: nowrap; position: absolute; top: 0; transform: translateX(-50%); font-size: 0.75rem; color: #cfe0cf; }
 .tick.half { width: 1px; height: 6px; background: #6d9787; top: 10px; }
 .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; }
 .door .bar { bottom: auto; }
@@ -344,7 +347,7 @@ input[type=time] { min-width: 7.5em; }
   body:not(.cooking) .kitchen > .say { grid-column: 1; } body:not(.cooking) :is(.answer, #verdict) { display: contents; }
   body:not(.cooking) .kitchen > .answer > * { grid-column: 1 / -1; }
   body:not(.cooking) :is(.vh, #verdict > .bad, #verdict > p) { grid-column: 2; grid-row: 2; align-self: end; } body:not(.cooking) .kitchen > .top { grid-row: 1; } body:not(.cooking) .kitchen #status { grid-column: 1 / -1 !important; grid-row: 1; justify-self: center; align-self: end; pointer-events: none; }
-  body:not(.cooking) .say { grid-row: 2; }
+  body:not(.cooking) .say { grid-row: 2; } body:not(.cooking) .kitchen > .ex { grid-row: 3; } body:not(.cooking) #verdict > .comp { grid-row: 4; }
   body:not(.cooking) #verdict > .comp { grid-column: 1 / -1; }
   .cooking .kitchen { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(0, 1.55fr); gap: 0 30px; align-items: start; padding-left: max(20px, calc(50vw - 700px)); padding-right: max(20px, calc(50vw - 700px)); }
   .cooking .top, .cooking .answer, .cooking .day { grid-column: 1 / -1; }
@@ -364,7 +367,10 @@ input[type=time] { min-width: 7.5em; }
   .paper { padding: 0; box-shadow: none; -webkit-mask: none; mask: none; }
   .ticket { position: static; }
   .top { padding: 0; } .top h1 { font-size: 20pt; }
-  .answer { padding: 0; } .verdict, .facts, .facts strong, .kitchen .answer .note, .kitchen .bad { color: #000 !important; font-size: 11pt; } .verdict { font-size: 14pt; }
+  .ex { margin: 1rem 0 0; } .kitchen .ex .link { color: var(--butter); font-weight: 650; } .cooking .ex { display: none; }
+.asticked { display: none; margin: 18px 0 0; color: #cfe0cf; font-weight: 650; } .cooking .asticked { display: block; } .cooking .stage { margin-top: 8px !important; }
+.h12 .steplist :is(time, .jump) { flex-basis: 4.7em; }
+.answer { padding: 0; } .verdict, .facts, .facts strong, .kitchen .answer .note, .kitchen .bad { color: #000 !important; font-size: 11pt; } .verdict { font-size: 14pt; }
   .chart { overflow: visible; margin: 6pt 0 8pt; padding: 0; color: #000; }
   .playline { display: none; } .tick, .droptext, .crow.dropped .cname { color: #444; } .serveline { border-color: #000; }
   .bar, .k-temp, .crow:not(.axis):not(.overlay) .ctrack { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

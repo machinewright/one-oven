@@ -5,7 +5,7 @@ import { makeCook } from './cook.js';
 import { makePaste } from './paste.js';
 import { offline } from './offline.js';
 import { makeScene, art } from './scene.js';
-import { planAt, shelfRows, longestBreak, dishType } from './src/kitchen.js';
+import { planAt, shelfRows, longestBreak, dishType, clockText } from './src/kitchen.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -84,9 +84,10 @@ const toInputT = (c) => (F() ? Math.round(c * 9 / 5 + 32) : Math.round(c));
 const fromInputT = (v) => (F() ? (v - 32) * 5 / 9 : v);
 const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 let lastP = null;
+const HALF = (() => { try { return !!new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12; } catch { return false; } })(); // am/pm or 24 hours
+document.documentElement.classList.toggle('h12', HALF);
 function clock(slot) {
-  const m = ((toMin(menu.serve) + (slot - lastP.S + (lastP.shift ?? 0)) * 5) % 1440 + 1440) % 1440;
-  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  return clockText(toMin(menu.serve) + (slot - lastP.S + (lastP.shift ?? 0)) * 5, HALF);
 }
 const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ' ' + (min % 60) + ' min' : ''}` : `${min} min`);
 
@@ -164,7 +165,7 @@ function summaryHTML(d) {
     return `<span class="chip c-${k}">${esc(what)}</span>`;
   }).join('<span class="sr-only">, then </span>');
   const more = [];
-  if (d.readyBy) more.push(`made ahead, ready by ${d.readyBy}`);
+  if (d.readyBy) more.push(`made ahead, ready by ${clockText(toMin(d.readyBy), HALF)}`);
   else { if (d.hold) more.push(`keeps warm ${d.hold} min`); if (d.serveAt) more.push(`served +${d.serveAt} min`); }
   if (menu.ovens.length > 1 && (d.oven === 0 || d.oven === 1) && d.steps.some((s) => s.kind === 'oven')) more.push(d.oven ? 'second oven' : 'main oven');
   if (d.top) more.push('matters most');
@@ -202,6 +203,7 @@ function refreshSummary(dEl, d) {
 function renderDishes() {
   $('#dishes').innerHTML = menu.dishes.map(dishHTML).join('') || '<p class="note">No dishes yet.</p>';
   const src = menu.source;
+  $('#example1').hidden = !src;
   $('#source').innerHTML = src ? `This example is <a href="${esc(src.url)}">olive magazine's Christmas timeline</a> (5 kg turkey, lunch at 3pm), typed in step by step. Change anything; it replans as you type.` : '';
 }
 
@@ -280,8 +282,9 @@ function bindDishes() {
     const inp = $('#dishes .dish:last-child .f-name'); inp.focus(); inp.select();
   });
   $('#example').addEventListener('click', () => { if (!linked) setAside(menu); menu = clone(EXAMPLE); openDishes.clear(); renderSettings(); renderDishes(); changed(0); });
+  $('#own').addEventListener('click', () => { $('#empty').click(); $('#h-dishes').scrollIntoView({ block: 'start' }); $('#adddish').focus({ preventScroll: true }); });
   $('#empty').addEventListener('click', () => {
-    if (!confirm('Remove every dish and start an empty menu?' + (!linked && raw(STORE) === lastRaw && lastRaw !== null && menu.dishes.length && !same(menu, EXAMPLE) ? ' This one is kept in this browser, and you can switch back to it.' : ''))) return;
+    if (!menu.source && menu.dishes.length && !confirm('Remove every dish and start an empty menu?' + (!linked && raw(STORE) === lastRaw && lastRaw !== null && menu.dishes.length && !same(menu, EXAMPLE) ? ' This one is kept in this browser, and you can switch back to it.' : ''))) return;
     if (!linked) setAside(clone(menu));
     menu.dishes = []; openDishes.clear(); delete menu.source; renderDishes(); changed(0);
   });
@@ -372,7 +375,7 @@ function compromises(r, snap) {
         const gap = o.steps[k].from - o.steps[k - 1].to;
         if (gap > d.steps[k - 1].wait) parts.push(`waits ${dur(gap * 5)} between ${stepName(d.steps[k - 1])} and ${stepName(d.steps[k])} (your recipe says ${d.steps[k - 1].wait ? `at most ${dur(d.steps[k - 1].wait * 5)}` : 'straight on'})`);
       }
-      if (m.readyBy && (r.lateAhead.includes(d.index) || o.d > d.serve)) parts.push(`${d.started === o.steps.length && o.d <= (r.P.now ?? 0) ? 'was' : 'is'} done at ${clock(o.d)}, later than you wanted it ready (${esc(m.readyBy)})`);
+      if (m.readyBy && (r.lateAhead.includes(d.index) || o.d > d.serve)) parts.push(`${d.started === o.steps.length && o.d <= (r.P.now ?? 0) ? 'was' : 'is'} done at ${clock(o.d)}, later than you wanted it ready (${clockText(toMin(m.readyBy), HALF)})`);
     }
     if (offs.length) parts.push(`cooks at ${offs.join(', then ')}${m && m.exact ? '' : '; most roasting copes with that, but tick “exact temperature” if this dish can’t'}`);
     if (parts.length) out.push(`${N} ${parts.join('; it also ')}.${m && m.top ? ' (It’s marked “matters most”, so the planner already gave it more weight than the others.)' : ''}`);
@@ -500,7 +503,7 @@ function renderChart(r) {
   const m0 = serveMin + (t0 - lastP.S) * 5, m1 = serveMin + (t1 - lastP.S) * 5;
   for (let m = Math.ceil(m0 / 30) * 30; m <= m1; m += 30) {
     const t = lastP.S + (m - serveMin) / 5, mm = ((m % 1440) + 1440) % 1440;
-    ticks += `<span class="tick${mm % 60 ? ' half' : ''}" style="left:${x(t)}">${mm % 60 ? '' : `${Math.floor(mm / 60)}:00`}</span>`;
+    ticks += `<span class="tick${mm % 60 ? ' half' : ''}" style="left:${x(t)}">${mm % 60 ? '' : HALF ? clockText(mm, true).replace(':00', '') : `${Math.floor(mm / 60)}:00`}</span>`;
   }
   let rows = '';
   r.sched.forEach((runs, o) => {
@@ -623,7 +626,7 @@ $('#steplist').addEventListener('click', (e) => { const b = e.target.closest('.j
 }
 
 const live = makeCook({
-  scene, idle: () => { stopPlaying(); at = null; day = null; },
+  scene, half: HALF, idle: () => { stopPlaying(); at = null; day = null; },
   $, esc, dur, toMin, clone, showT,
   post: (m) => worker.postMessage(m),
   // what the page shows while a dinner is under way: names, clock and temperatures come from its own menu and plan

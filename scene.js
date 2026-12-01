@@ -66,13 +66,14 @@ export function makeScene({ $, esc, showT, pick }) {
     }
     const type = dishType(d.name), how = d.zone.startsWith('oven') ? 'tin' : d.zone === 'hob' ? 'pan' : 'bare';
     const want = `${type}|${how}|${d.name}`;
-    if (el.dataset.want !== want) { el.dataset.want = want; el.innerHTML = `${art(type, how)}<span class="nm">${esc(d.name)}</span>`; el.title = `${d.name}: open it to edit`; }
+    if (el.dataset.want !== want) { el.dataset.want = want; el.innerHTML = `${art(type, how)}<span class="nm">${esc(d.name)}</span>`; }
     return el;
   }
 
   // state: what planAt / liveAt return. clockMin: minutes of the day, for the wall clock.
   function show(menu, state, clockMin, { rows, fixed = false } = {}) {
     build(menu);
+    root.classList.toggle('ticked', fixed);
     const focused = document.activeElement;
     const was = new Map();
     const move = !calm.matches && root.offsetWidth > 0;
@@ -82,7 +83,7 @@ export function makeScene({ $, esc, showT, pick }) {
       const el = item(d); seen.add(d.index);
       const zone = d.zone === 'out' ? 'todo' : d.zone, z = root.querySelector(`[data-zone="${zone}"]`) ?? root.querySelector('[data-zone="rest"]');
       if (el.parentElement !== z) z.append(el);
-      el.disabled = fixed;
+      el.disabled = fixed; el.title = fixed ? '' : `${d.name}: open it to edit`;
       el.classList.toggle('out', d.zone === 'out'); el.classList.toggle('busy', !!d.hands);
       el.style.setProperty('--b', d.brown.toFixed(3));
       el.style.gridColumn = d.zone === 'hob' && d.rings > 1 ? `span ${Math.min(d.rings, Math.max(1, menu.rings))}` : '';
