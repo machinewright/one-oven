@@ -4,6 +4,8 @@ import { clean } from './src/menu.js';
 import { makeCook } from './cook.js';
 import { makePaste } from './paste.js';
 import { offline } from './offline.js';
+import { makeScene, art } from './scene.js';
+import { planAt, shelfRows, longestBreak, dishType } from './src/kitchen.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -155,21 +157,24 @@ function stepHTML(s, k, last) {
 }
 
 const openDishes = new Set();
-function summaryText(d) {
-  const parts = d.steps.map((s) => {
-    const m = s.max ? `${dur(s.min)}–${dur(s.max)}` : dur(s.min);
-    if (s.kind === 'oven') return `oven ${showT(Array.isArray(s.temp) ? s.temp[0] : s.temp)} ${m}`;
-    if (s.kind === 'hob') return `hob ${m}`;
-    if (s.kind === 'prep') return `you ${m}`;
-    if (s.kind === 'rest') return `rest ${m}`;
-    return `wait ${m}`;
-  });
-  return parts.join(' → ') + (d.readyBy ? ` · made ahead, ready by ${d.readyBy}` : (d.hold ? ` · keeps warm ${d.hold} min` : '') + (d.serveAt ? ` · served +${d.serveAt} min` : '')) + (menu.ovens.length > 1 && (d.oven === 0 || d.oven === 1) && d.steps.some((s) => s.kind === 'oven') ? (d.oven ? ' · second oven' : ' · main oven') : '') + (d.top ? ' · matters most' : '') + (d.off ? ' · left out' : '');
+function summaryHTML(d) {
+  const steps = d.steps.map((s) => {
+    const m = s.max ? `${dur(s.min)}–${dur(s.max)}` : dur(s.min), k = KIND_CLASS[s.kind] ? s.kind : 'other';
+    const what = { oven: `oven ${showT(Array.isArray(s.temp) ? s.temp[0] : s.temp)} ${m}`, hob: `hob ${m}`, prep: `you ${m}`, rest: `rest ${m}` }[k] ?? `wait ${m}`;
+    return `<span class="chip c-${k}">${esc(what)}</span>`;
+  }).join('<span class="sr-only">, then </span>');
+  const more = [];
+  if (d.readyBy) more.push(`made ahead, ready by ${d.readyBy}`);
+  else { if (d.hold) more.push(`keeps warm ${d.hold} min`); if (d.serveAt) more.push(`served +${d.serveAt} min`); }
+  if (menu.ovens.length > 1 && (d.oven === 0 || d.oven === 1) && d.steps.some((s) => s.kind === 'oven')) more.push(d.oven ? 'second oven' : 'main oven');
+  if (d.top) more.push('matters most');
+  if (d.off) more.push('left out');
+  return steps + (more.length ? ` <span class="chipmore">${esc(more.join(' · '))}</span>` : '');
 }
 function dishHTML(d, i) {
   const later = d.serveAt ?? 0;
   return `<details class="dish${d.off ? ' off' : ''}" data-i="${i}"${openDishes.has(i) ? ' open' : ''}>
-    <summary><span class="dn">${esc(d.name)}</span> <span class="ds note">${esc(summaryText(d))}</span><span class="edit note" aria-hidden="true">edit</span></summary>
+    <summary><span class="pic">${art(dishType(d.name), 'bare')}</span><span class="dn">${esc(d.name)}</span> <span class="ds note">${summaryHTML(d)}</span><span class="edit note" aria-hidden="true">edit</span></summary>
     <div class="dhead">
       <label class="fld grow">Name <input class="f-name" type="text" maxlength="60" value="${esc(d.name)}"></label>
       <button class="icon f-ddel" type="button" aria-label="Remove ${esc(d.name)}" title="Remove this dish">×</button>
@@ -189,7 +194,9 @@ function dishHTML(d, i) {
 }
 function refreshSummary(dEl, d) {
   dEl.querySelector('summary .dn').textContent = d.name;
-  dEl.querySelector('summary .ds').textContent = summaryText(d);
+  dEl.querySelector('summary .ds').innerHTML = summaryHTML(d);
+  const pic = dEl.querySelector('.pic'), t = dishType(d.name);
+  if (!pic.firstChild.classList.contains(`a-${t}`)) pic.innerHTML = art(t, 'bare');
 }
 
 function renderDishes() {
@@ -312,7 +319,7 @@ function run() {
     if (live.active()) return;
     worker.terminate(); startWorker();
     $('#status').textContent = ''; $('.plan').classList.remove('stale'); $('#cook').disabled = true; lastR = null;
-    $('#chart').innerHTML = ''; $('#steplist').innerHTML = '';
+    noPlan();
     say('No plan.'); $('#verdict').innerHTML = '<p class="bad">This menu has too many long steps with long pauses for the planner. Shorten the pauses, or take something out.</p>';
   }, 30000);
   worker.postMessage({ id, problem: toProblem(snapshot), nodeLimit: 60000, timeMs: 8000 });
@@ -438,14 +445,15 @@ function events(r) {
   return ev;
 }
 
+const noPlan = () => { $('#chart').innerHTML = ''; $('#steplist').innerHTML = ''; idle(); };
 let lastR = null, lastSaid = '';
 function say(t) { if (t !== lastSaid) { lastSaid = t; $('#announce').textContent = t; } }
 function render(r, snap) {
   lastP = r.P;
   lastR = null;
   $('#cook').disabled = true;
-  if (!r.dishes.length) { say(''); $('#verdict').innerHTML = '<p>Add a dish to get a plan.</p>'; $('#chart').innerHTML = ''; $('#steplist').innerHTML = ''; return; }
-  if (!r.chosen) { say('No plan found.'); $('#verdict').innerHTML = '<p class="bad">No plan found. Check that the kitchen opens early enough for the longest dish.</p>'; $('#chart').innerHTML = ''; $('#steplist').innerHTML = ''; return; }
+  if (!r.dishes.length) { say(''); $('#verdict').innerHTML = '<p>Add a dish to get a plan.</p>'; noPlan(); return; }
+  if (!r.chosen) { say('No plan found.'); $('#verdict').innerHTML = '<p class="bad">No plan found. Check that the kitchen opens early enough for the longest dish.</p>'; noPlan(); return; }
   const comp = compromises(r, snap);
   const firstOn = Math.min(...r.sched.flat().map((x) => x.from), Infinity);
   const changes = r.sched.reduce((a, runs) => a + Math.max(0, runs.length - 1), 0);
@@ -460,9 +468,12 @@ function render(r, snap) {
     (r.proven ? '' : `<p class="note">There were too many possible plans to check them all, so this is the best one I found${comp.length ? '; a slightly gentler set of compromises may exist' : ''}. The same menu always gives the same plan.</p>`);
   renderChart(r);
   const ev = events(r);
+  const rest = longestBreak(r, ev.map((e) => e.t), lastP.S);
+  if (rest) $('#verdict .facts')?.insertAdjacentHTML('beforeend', ` · longest break for you: <strong>${clock(rest.from)}–${clock(rest.to)}</strong>`);
+  setDay(r, ev);
   let html = '', lastT = null;
   for (const e of ev) {
-    if (e.t !== lastT) { if (lastT !== null) html += '</ul></li>'; html += `<li class="ev${e.cls === 'serve' ? ' serve' : ''}"><time>${clock(e.t)}</time><ul>`; lastT = e.t; }
+    if (e.t !== lastT) { if (lastT !== null) html += '</ul></li>'; html += `<li class="ev${e.cls === 'serve' ? ' serve' : ''}" data-t="${e.t}"><button type="button" class="jump" aria-label="${clock(e.t)}: show the kitchen then">${clock(e.t)}</button><ul>`; lastT = e.t; }
     html += `<li class="${e.cls}"><label><input type="checkbox"> <span>${e.text}</span></label></li>`;
   }
   if (lastT !== null) html += '</ul></li>';
@@ -508,7 +519,9 @@ function renderChart(r) {
   });
   const serveLines = [...new Set(r.dishes.map((d) => d.serve))].map((t) => `<span class="serveline" style="left:${x(t)}"></span>`).join('');
   if (r.nowAt !== undefined && r.nowAt >= t0 && r.nowAt <= t1) rows += `<div class="crow overlay"><div class="cname"></div><div class="ctrack"><span class="nowline" style="left:${x(r.nowAt)}"></span></div></div>`;
-  $('#chart').innerHTML = `<div class="chartin"><div class="crow axis"><div class="cname"></div><div class="ctrack">${ticks}</div></div>${rows}<div class="crow overlay"><div class="cname"></div><div class="ctrack">${serveLines}</div></div></div>`;
+  range = { t0, t1 };
+  $('#chart').innerHTML = `<div class="chartin"><div class="crow axis"><div class="cname"></div><div class="ctrack">${ticks}</div></div>${rows}<div class="crow overlay"><div class="cname"></div><div class="ctrack">${serveLines}<span class="playline"></span></div></div></div>`;
+  placeHead();
   fitTempLabels();
 }
 
@@ -527,7 +540,87 @@ addEventListener('afterprint', fitTempLabels);
 
 // ---------------------------------------------------------------------------------------------------------------
 
+// The kitchen at a moment of the day: the slider, the chart's line, the list's times and the drawing all show the same one.
+const scene = makeScene({ $, esc, showT, pick: pickDish });
+let range = { t0: 0, t1: 1 }, day = null, at = null, playing = 0;
+const minuteOf = (t) => ((toMin(menu.serve) + (t - lastP.S + (lastP.shift ?? 0)) * 5) % 1440 + 1440) % 1440;
+function pickDish(i) {
+  if (live.active()) return;
+  const el = $(`#dishes .dish[data-i="${i}"]`); if (!el) return;
+  el.open = true; el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  el.querySelector('summary').focus({ preventScroll: true });
+}
+// nothing planned (yet): the dishes wait on the worktop, the oven is off
+function idle() {
+  stopPlaying(); day = null; at = null; $('#scrub').hidden = true;
+  if (!lastP) lastP = { S: 0, ovens: menu.ovens };
+  scene.show(menu, { dishes: menu.dishes.map((d, index) => ({ index, name: d.name, zone: d.off ? 'out' : 'todo', brown: 0 })), ovens: menu.ovens.map(() => 0) }, toMin(menu.serve));
+}
+function setDay(r, ev) {
+  const { t0, t1 } = range, last = day && at !== null ? minuteOf(at) : null;
+  stopPlaying();
+  const rows = [];
+  let was = r.sched.map(() => new Map());
+  for (let t = t0; t <= t1; t++) {
+    const s = planAt(r, t);
+    const got = r.sched.map((_, o) => shelfRows(s.dishes.filter((d) => d.zone === `oven${o}`).map((d) => ({ index: d.index, shelves: d.shelves })), lastP.ovens[o].shelves, was[o]));
+    was = got.map((g) => g.at); rows.push(got);
+  }
+  day = { r, ev, rows, t0, t1 };
+  $('#scrub').hidden = false;
+  Object.assign($('#at'), { min: t0, max: t1 });
+  // open on the fullest oven, unless a time had been chosen and is still in the plan
+  let t = null;
+  if (last !== null) for (let x = t0; x <= t1; x++) if (minuteOf(x) === last) t = x;
+  if (t === null) { let most = -1; for (let x = t0; x <= t1; x++) { const n = planAt(r, x).dishes.filter((d) => d.zone.startsWith('oven') || d.zone === 'hob').length; if (n > most) { most = n; t = x; } } }
+  showAt(t);
+}
+function showAt(t) {
+  if (!day || live.active()) return;
+  at = Math.max(day.t0, Math.min(day.t1, Math.round(t)));
+  const now = day.ev.filter((e) => e.t === at), next = day.ev.find((e) => e.t > at);
+  const lines = (a) => a.map((e) => `<li class="${e.cls}">${e.text}</li>`).join('');
+  const nextAll = next ? day.ev.filter((e) => e.t === next.t) : [];
+  $('#caption').innerHTML = `<strong class="clk">${clock(at)}</strong>${now.length ? `<ul>${lines(now)}</ul>` : next ? `<div><span class="nx">Next, at ${clock(next.t)}</span><ul>${lines(nextAll)}</ul></div>` : '<div><span class="nx">That’s everything.</span></div>'}`;
+  const s = $('#at'); s.value = at;
+  s.setAttribute('aria-valuetext', `${clock(at)}: ${$('#caption').querySelector('ul')?.innerText.trim().replace(/\n+/g, '; ') ?? ''}`.trim());
+  placeHead();
+  const cur = [...document.querySelectorAll('#steplist .ev[data-t]')].filter((x) => +x.dataset.t <= at).pop();
+  document.querySelectorAll('#steplist .ev').forEach((x) => x.classList.toggle('here', x === cur));
+  scene.show(snapshot, planAt(day.r, at), minuteOf(at), { rows: day.rows[at - day.t0] });
+}
+function placeHead() {
+  const el = $('#chart .playline'); if (!el) return;
+  el.hidden = at === null || !day || live.active();
+  el.style.left = `${((at - range.t0) / (range.t1 - range.t0)) * 100}%`;
+}
+function stopPlaying() { clearInterval(playing); playing = 0; $('#play').textContent = 'Play the day'; }
+$('#play').addEventListener('click', () => {
+  if (playing) { stopPlaying(); return; }
+  if (!day) return;
+  if (at >= day.t1) showAt(day.t0);
+  $('#play').textContent = 'Pause';
+  // something happens: stay a moment. Nothing does: go on quickly.
+  const times = new Set(day.ev.map((e) => e.t));
+  let wait = 0;
+  playing = setInterval(() => {
+    if (!day) { stopPlaying(); return; }
+    if (wait > 0) { wait--; return; }
+    if (at >= day.t1) { stopPlaying(); return; }
+    showAt(at + 1); wait = times.has(at) ? 9 : 0;
+  }, 110);
+});
+$('#at').addEventListener('input', (e) => { stopPlaying(); showAt(+e.target.value); });
+$('#steplist').addEventListener('click', (e) => { const b = e.target.closest('.jump'); if (b && !live.active()) { stopPlaying(); showAt(+b.closest('.ev').dataset.t); } });
+{ // the chart can be dragged too
+  const el = $('#chart');
+  const to = (e) => { const k = el.querySelector('.overlay .ctrack')?.getBoundingClientRect(); if (k && k.width) { stopPlaying(); showAt(range.t0 + ((e.clientX - k.left) / k.width) * (range.t1 - range.t0)); } };
+  el.addEventListener('pointerdown', (e) => { if (!day || live.active() || e.button) return; if (e.pointerType === 'mouse') { el.setPointerCapture(e.pointerId); e.preventDefault(); } to(e); });
+  el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture?.(e.pointerId)) to(e); });
+}
+
 const live = makeCook({
+  scene, idle: () => { stopPlaying(); at = null; day = null; },
   $, esc, dur, toMin, clone, showT,
   post: (m) => worker.postMessage(m),
   // what the page shows while a dinner is under way: names, clock and temperatures come from its own menu and plan

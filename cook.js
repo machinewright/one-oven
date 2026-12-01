@@ -2,6 +2,7 @@
 // The planning itself is in src/live.js (run in worker.js); this file only shows it.
 import { SLOT } from './src/plan.js';
 import { progress, setting } from './src/live.js';
+import { liveAt } from './src/kitchen.js';
 
 const STORE = 'oven-cook-v1';
 const MS = SLOT * 60000;
@@ -51,6 +52,7 @@ export function makeCook(app) {
   }
   function enter() {
     app.use(ses);
+    app.idle();
     document.body.classList.add('cooking');
     box.hidden = false; lastHTML = '';
     draw(); clearInterval(timer); timer = setInterval(tickClock, 5000);
@@ -266,6 +268,8 @@ export function makeCook(app) {
       document.title = due.length ? `(${due.length}) ${hhmm(realNow())} One oven` : `${hhmm(realNow())} One oven`;
     }
     $('#verdict').innerHTML = (() => { const c = comps({ plan: ses.plan, shift: ses.shift }); return c.length ? `<p class="verdict warn">This plan's compromises:</p><ul class="comp">${c.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''; })();
+    const clk = new Date(realNow());
+    app.scene.show(ses.menu, liveAt(ses, now), clk.getHours() * 60 + clk.getMinutes());
     app.renderChart({ ...ses.plan, nowAt: (realNow() - ses.base) / MS });
   }
   const pad = (t) => t.padStart(5, '0');
