@@ -33,7 +33,7 @@ p { margin: 0 0 1.05em; }
 .byline { margin: 0; font-size: 0.84375rem; color: #cfe0cf; }
 .say { padding: clamp(1.4rem, 4vw, 2.8rem) 0 0; }
 .say p { margin: 0; }
-.say .big { font: 800 clamp(2.9rem, 7.2vw, 5.5rem)/1 var(--fun); letter-spacing: -0.035em; color: var(--cream); display: flex; flex-wrap: wrap; align-items: center; gap: 0 .22em; }
+.say .big { font: 800 clamp(2.9rem, 6.3vw, 5.5rem)/1 var(--fun); letter-spacing: -0.035em; color: var(--cream); display: flex; flex-wrap: wrap; align-items: center; gap: 0 .22em; }
 .say input, .say select { font: inherit; color: var(--butter); background: transparent; border: 0; border-bottom: 2px dashed rgb(255 206 84 / .6); border-radius: 0; padding: 0 2px; min-width: 0; color-scheme: dark; }
 .say input:hover, .say select:hover { border-bottom-style: solid; border-color: var(--butter); }
 .say select option { color: var(--ink); background: #fff; }
@@ -342,7 +342,7 @@ input[type=time] { min-width: 7.5em; }
   .below { padding-top: 2.4rem; gap: 40px; }
 }
 @media (min-width: 1000px) {
-  body:not(.cooking) .kitchen { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 32px; }
+  body:not(.cooking) .kitchen { display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 28vw, 360px); column-gap: 28px; }
   body:not(.cooking) .kitchen > * { grid-column: 1 / -1; min-width: 0; }
   body:not(.cooking) .kitchen > .say { grid-column: 1; } body:not(.cooking) :is(.answer, #verdict) { display: contents; }
   body:not(.cooking) .kitchen > .answer > * { grid-column: 1 / -1; }

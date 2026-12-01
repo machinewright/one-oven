@@ -18,7 +18,7 @@ const FILES = {
   "src/menu.js": "328ab1438c092ee5b57b83132cdb27a9767941047beb385cdf3d6c949b82970c",
   "src/plan.js": "31930e915d1dfbe7cd8031fe107587fea6e077d53ffefab1891c3e11e1a7e2c3",
   "src/recipe.js": "d64ed8cba0cdcb23b10923bf435d4d792fa01069973f748b684143325e84aa07",
-  "style.css": "475314103f174e05ac9c2850ef867dd855e7dd7eb7c62f7a29c1df5f08110e03",
+  "style.css": "8306f5bb8dd5a7fac44560047d449e1e8761aea9205ae7bdde9f33f8b2c8c4b3",
   "worker.js": "24b3473df0d5b407567a5017df7c8725ca818c48fd5f0de5fa5820c85278df5f"
 };
 const PREFIX = 'one-oven-'; // caches belong to the whole machinewright.github.io: only touch our own
